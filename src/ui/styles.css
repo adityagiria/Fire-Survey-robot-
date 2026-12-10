@@ -10,3 +10,5 @@
 .legend-pet{background:#d8b477}.posture-key{border-left:1px solid #ccd0c8;padding-left:7px;color:#636c65}
 .camera-contact{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;padding:4px 7px;border:1px solid #e1a64f;border-radius:3px;background:#342719e8;color:#ffd083;font:7px var(--mono);letter-spacing:.35px;white-space:nowrap;box-shadow:0 2px 8px #0007}
 .thermal-scale{top:auto;bottom:6px;right:7px;left:auto;display:flex;gap:8px;background:#101918d9;padding:5px 7px;border-radius:4px;font-size:7px}.thermal-scale span{display:flex;align-items:center;gap:4px}.thermal-scale i,.thermal-scale i:last-of-type{width:7px;height:7px;border-radius:50%;background:#ffe837}.thermal-scale i.heat-person{background:#7eff48}.thermal-scale i.heat-pet{background:#a381ff}
+/* Unified simulation palette: warm survey ground, mint controls, distinct sensor signatures. */
+.arena-wrap{background:#b9ac91}.arena-legend{background:#efe6d4f2}.feed{background:#1a211d}.camera-panel .feed canvas{filter:saturate(1.12) contrast(1.04)}.thermal-panel .thermal-feed{background:#101817}.map-canvas-wrap{background:#101817}.camera-contact{border-color:#f1bd55;color:#ffe1a0}
