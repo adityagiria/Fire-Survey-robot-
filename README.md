@@ -1,18 +1,18 @@
 # FIRE RECON — Fire Reconnaissance Rover Control System
 
-A browser based digital twin for the Fire Reconnaissance and Survey Rover community project from the Department of Robotics and Artificial Intelligence, Dayananda Sagar College of Engineering. It provides a controllable top down rover simulation with synchronized camera, illustrative thermal, ultrasonic scan, telemetry, and mission events.
+A browser based digital twin for the Fire Reconnaissance and Survey Rover community project from the Department of Robotics and Artificial Intelligence, Dayananda Sagar College of Engineering. It provides a controllable 3D rover simulation with synchronized camera, illustrative thermal, ultrasonic scan, telemetry, and mission events.
 
 > This is a software simulation and demonstration tool, not a fire response device. Camera, thermal, range, movement, and battery values are generated estimates, not physical measurements.
 
 ## Features
 
-- 1000 × 1000 survey platform with white traversable floor, nine yellow traversable fire zones with varied sizes and smaller ember pixels, and ten black solid obstacles with randomized dimensions and rectangular or circular shapes.
+- 1000 × 1000 survey platform rendered as a lit, orbitable 3D scene with warm beige traversable floor, nine yellow traversable fire zones with varied sizes and smaller ember pixels, and ten black solid obstacles with randomized dimensions and rectangular or circular shapes.
 - Reproducible seeded scenario generation through `makeScenario(seed)` with varied fire-zone sizes, randomized rectangular and circular obstacles, larger human markers in standing and explicitly simulated lying poses, and distinct dog/cat pet markers; the UI's New scenario action generates a fresh random seed.
 - Smooth keyboard and pointer drive controls, rover footprint collision, solid platform boundaries, pause, reset, zoom, and emergency stop.
 - Camera like forward projection, relative thermal grid, and servo swept ultrasonic ray observations derived from the same arena objects and rover pose.
 - Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.
 - Simulated rover position, heading, commanded speed/motor state, and battery estimate.
-- Responsive operations console for desktop and narrow screens.
+- Orbitable 3D arena with mouse/touch drag and wheel zoom, plus a responsive operations console.
 
 ## Requirements and setup
 
@@ -27,6 +27,9 @@ npm run dev
 Open the local URL printed by Vite. To make a production build, run `npm run build`; to serve that build locally, run `npm run preview`.
 
 ## Controls
+
+Drag the arena to orbit the 3D view and use the scroll wheel or on-screen zoom controls to adjust distance. The view is presentation-only; movement, collision, and sensors continue to use the shared top-down simulation coordinates.
+
 
 | Input | Action |
 |---|---|

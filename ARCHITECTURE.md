@@ -4,6 +4,7 @@
 
 ```text
 React operations dashboard (src/ui/App.tsx)
+  ├─ Three.js 3D arena (src/ui/Scene3D.tsx)
   ├─ keyboard and pointer commands / emergency stop
   ├─ arena, forward camera projection, thermal grid, local scan map
   ├─ telemetry and event history
@@ -13,7 +14,7 @@ React operations dashboard (src/ui/App.tsx)
           └─ ultrasonic ray casting (src/sim/model.ts)
 ```
 
-Vite serves the client application. There is no server, database, network connection, or active hardware mode. `Thing[]` is the single environment source. Rover pose is maintained in a ref for frame updates and published to React for rendering; sensors, detections, and overlays use this same pose and environment. Canvas drawing is a presentation of model state, not an independent source of sensor readings.
+Vite serves the client application. There is no server, database, network connection, or active hardware mode. `Thing[]` is the single environment source. Rover pose is maintained in a ref for frame updates and published to React for rendering; sensors, detections, and overlays use this same pose and environment. The Three.js arena and canvas sensor panels are presentations of model state, not independent sources of sensor readings. The 3D arena supports orbit and zoom; movement, collision, and sensor calculations remain in the shared 2D world coordinates.
 
 ## Simulation loop and world
 
