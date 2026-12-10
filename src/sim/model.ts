@@ -38,7 +38,7 @@ export function makeScenario(seed = Date.now()): Thing[] {
 function separated(a: Thing, b: Thing, gap: number) { return Math.abs(a.x-b.x) >= (a.w+b.w)/2+gap || Math.abs(a.y-b.y) >= (a.h+b.h)/2+gap }
 export function collides(x: number, y: number, things: Thing[], radius = ROVER_RADIUS) {
   if (x - radius < 0 || y - radius < 0 || x + radius > SIZE || y + radius > SIZE) return true
-  return things.some(t => t.kind === 'wall' && (t.shape==='circle'?Math.hypot(x-t.x,y-t.y)<radius+t.w/2:circleRect(x, y, radius, t)))
+  return things.some(t => (t.kind === 'wall' || t.kind === 'person' || t.kind === 'pet') && (t.kind === 'wall' && t.shape==='circle'?Math.hypot(x-t.x,y-t.y)<radius+t.w/2:circleRect(x, y, radius, t)))
 }
 function circleRect(x: number, y: number, radius: number, t: Thing) {
   const dx = Math.max(Math.abs(x-t.x)-t.w/2, 0), dy = Math.max(Math.abs(y-t.y)-t.h/2, 0)

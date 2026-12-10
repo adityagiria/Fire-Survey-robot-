@@ -29,6 +29,12 @@ const wall={id:1,kind:'wall',x:600,y:500,w:80,h:80}
 const fire={id:2,kind:'fire',x:600,y:500,w:80,h:80}
 assert.equal(model.collides(540,500,[wall]),true,'rover footprint collides with wall edge')
 assert.equal(model.collides(540,500,[fire]),false,'fire tiles remain traversable')
+const standingPerson={id:3,kind:'person',x:600,y:500,w:64,h:60,posture:'standing'}
+const lyingPerson={id:4,kind:'person',x:600,y:500,w:74,h:34,posture:'lying'}
+const pet={id:5,kind:'pet',x:600,y:500,w:50,h:38}
+assert.equal(model.collides(550,500,[standingPerson]),true,'rover footprint cannot pass through standing people')
+assert.equal(model.collides(550,500,[lyingPerson]),true,'rover footprint cannot pass through lying people')
+assert.equal(model.collides(554,500,[pet]),true,'rover footprint cannot pass through pets')
 assert.equal(model.collides(22,500,[]),false,'rover can touch the platform edge')
 assert.equal(model.collides(21,500,[]),true,'rover footprint cannot cross platform boundary')
 assert.equal(model.castRay(500,500,0,[wall],300),60,'ultrasonic ray reports first wall surface')
