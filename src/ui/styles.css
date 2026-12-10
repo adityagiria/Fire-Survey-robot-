@@ -59,3 +59,5 @@ h1{font-weight:600;letter-spacing:-.55px}
 .event-list{scrollbar-color:rgba(255,255,255,.18) transparent;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 @media(max-width:780px){.content{padding-top:19px}.panel{border-radius:12px}}
+.page-title h1{font-size:clamp(16px,2vw,26px)}
+@media(max-width:480px){.crumb{font-size:7px;letter-spacing:.25px;gap:4px}}

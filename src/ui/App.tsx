@@ -28,12 +28,12 @@ function App() {
   return <div className="app-shell">
 <main className="main">
 <header className="topbar">
-<div className="crumb">FIRE RECON <span>/</span><b>SIMULATION</b></div>
+<div className="crumb">FIRE RECONNAISSANCE AND SURVEY ROVER <span>/</span><b>SIMULATION</b></div>
 <div className="top-right"><span className="live-pill"><i/>{estop?'STOPPED':running?'RUNNING':'PAUSED'}</span><span className="top-date">{minutes}:{secs}</span></div>
 </header>
 <div className="content">
 <div className="page-title">
-<h1>FIRE RECON</h1>
+<h1>Fire Reconnaissance and Survey Rover</h1>
 <div className="title-actions">
 <button className="secondary-btn" onClick={()=>reset(false)}>Reset</button>
 <button className="secondary-btn" onClick={()=>reset(true)}>New scenario</button>

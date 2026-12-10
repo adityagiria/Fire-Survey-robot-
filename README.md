@@ -1,4 +1,4 @@
-# FIRE RECON — Fire Reconnaissance Rover Control System
+# Fire Reconnaissance and Survey Rover
 
 A browser based digital twin for the Fire Reconnaissance and Survey Rover community project from the Department of Robotics and Artificial Intelligence, Dayananda Sagar College of Engineering. It provides a controllable 3D rover simulation with synchronized camera, illustrative thermal, ultrasonic scan, telemetry, and mission events.
 
