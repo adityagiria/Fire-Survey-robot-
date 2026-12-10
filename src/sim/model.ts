@@ -1,7 +1,8 @@
 export type Kind = 'fire' | 'wall' | 'person' | 'pet'
 export type Posture = 'standing' | 'lying'
 export type PetType = 'dog' | 'cat'
-export type Thing = { id: number; kind: Kind; x: number; y: number; w: number; h: number; severity?: number; posture?: Posture; petType?: PetType }
+export type ObstacleShape = 'rect' | 'circle'
+export type Thing = { id: number; kind: Kind; x: number; y: number; w: number; h: number; severity?: number; posture?: Posture; petType?: PetType; shape?: ObstacleShape }
 export type Pose = { x: number; y: number; heading: number }
 export type EventItem = { id: number; time: string; type: 'FIRE' | 'HUMAN' | 'RANGE' | 'SYSTEM'; text: string }
 export type MotorCommand = { throttle: number; steering: number; enabled: boolean }
@@ -16,25 +17,28 @@ export function makeScenario(seed = Date.now()): Thing[] {
   let state = (seed >>> 0) || 1
   const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296 }
   const things: Thing[] = []; let id = 1
-  for (const [kind, count, w, h] of [['wall', 10, 72, 58], ['fire', 5, 68, 68], ['person', 4, 64, 60], ['pet', 2, 50, 38]] as const) {
+  for (const [kind, count] of [['wall', 10], ['fire', 9], ['person', 4], ['pet', 2]] as const) {
     let placed = 0, attempts = 0
     while (placed < count && attempts++ < 1200) {
-      const x = 55 + Math.floor(random() * 890), y = 55 + Math.floor(random() * 890)
-      if (Math.hypot(x - 500, y - 500) < ROVER_RADIUS + 72) continue
       const posture=kind==='person'?(placed%2===0?'lying':'standing'):undefined
-      const fireSize=kind==='fire'?48+Math.floor(random()*57):undefined
-      const candidate: Thing = { id: id++, kind, x, y, w:kind==='fire'?fireSize!:posture==='lying'?74:w, h:kind==='fire'?fireSize!:posture==='lying'?34:h, posture:kind==='person'?posture:undefined, petType:kind==='pet'?(placed%2===0?'dog':'cat'):undefined, severity: kind === 'fire' ? Math.round(35 + random() * 65) : undefined }
+      const shape=kind==='wall'?(random()<.35?'circle':'rect'):undefined
+      const diameter=shape==='circle'?46+Math.floor(random()*58):undefined
+      const w=kind==='wall'?(shape==='circle'?diameter!:48+Math.floor(random()*81)):kind==='fire'?48+Math.floor(random()*57):kind==='person'?(posture==='lying'?74:64):50
+      const h=kind==='wall'?(shape==='circle'?diameter!:46+Math.floor(random()*73)):kind==='fire'?w:kind==='person'?(posture==='lying'?34:60):38
+      const x=30+w/2+Math.floor(random()*(SIZE-w-60)), y=30+h/2+Math.floor(random()*(SIZE-h-60))
+      if (Math.hypot(x - 500, y - 500) < ROVER_RADIUS + 72) continue
+      const candidate: Thing = { id: id++, kind, x, y, w, h, shape, posture:kind==='person'?posture:undefined, petType:kind==='pet'?(placed%2===0?'dog':'cat'):undefined, severity: kind === 'fire' ? Math.round(35 + random() * 65) : undefined }
       if (things.every(t => separated(candidate, t, 12))) { things.push(candidate); placed++ }
     }
   }
-  const expected=21
+  const expected=25
   if(things.length!==expected) throw new Error(`Scenario generation exhausted placement attempts (${things.length}/${expected} objects placed for seed ${seed}).`)
   return things
 }
 function separated(a: Thing, b: Thing, gap: number) { return Math.abs(a.x-b.x) >= (a.w+b.w)/2+gap || Math.abs(a.y-b.y) >= (a.h+b.h)/2+gap }
 export function collides(x: number, y: number, things: Thing[], radius = ROVER_RADIUS) {
   if (x - radius < 0 || y - radius < 0 || x + radius > SIZE || y + radius > SIZE) return true
-  return things.some(t => t.kind === 'wall' && circleRect(x, y, radius, t))
+  return things.some(t => t.kind === 'wall' && (t.shape==='circle'?Math.hypot(x-t.x,y-t.y)<radius+t.w/2:circleRect(x, y, radius, t)))
 }
 function circleRect(x: number, y: number, radius: number, t: Thing) {
   const dx = Math.max(Math.abs(x-t.x)-t.w/2, 0), dy = Math.max(Math.abs(y-t.y)-t.h/2, 0)
@@ -47,7 +51,10 @@ export function castRay(x: number, y: number, angle: number, things: Thing[], ma
   const tx = dx > 0 ? (SIZE-x)/dx : dx < 0 ? -x/dx : Infinity
   const ty = dy > 0 ? (SIZE-y)/dy : dy < 0 ? -y/dy : Infinity
   closest = Math.min(closest, tx > 0 ? tx : Infinity, ty > 0 ? ty : Infinity)
-  for (const t of things) if (t.kind === 'wall') {
+  for (const t of things) if (t.kind === 'wall'&&t.shape==='circle') {
+    const ox=x-t.x,oy=y-t.y,b=2*(ox*dx+oy*dy),c=ox*ox+oy*oy-(t.w/2)**2,disc=b*b-4*c
+    if(disc>=0){const root=Math.sqrt(disc);for(const hit of [(-b-root)/2,(-b+root)/2])if(hit>0)closest=Math.min(closest,hit)}
+  } else if(t.kind==='wall') {
     const left=t.x-t.w/2, right=t.x+t.w/2, top=t.y-t.h/2, bottom=t.y+t.h/2
     let lo=0, hi=closest
     for (const [p,q] of [[-dx,x-left],[dx,right-x],[-dy,y-top],[dy,bottom-y]] as const) {
