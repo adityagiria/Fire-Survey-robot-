@@ -27,10 +27,20 @@ for(let seed=0;seed<500;seed++) {
 
 const wall={id:1,kind:'wall',x:600,y:500,w:80,h:80}
 const fire={id:2,kind:'fire',x:600,y:500,w:80,h:80}
-assert.equal(model.collides(540,500,[wall]),true,'rover footprint collides with wall edge')
+assert.equal(model.collides(550,500,[wall]),true,'rover footprint collides with wall edge')
 assert.equal(model.collides(540,500,[fire]),false,'fire tiles remain traversable')
-assert.equal(model.collides(22,500,[]),false,'rover can touch the platform edge')
-assert.equal(model.collides(21,500,[]),true,'rover footprint cannot cross platform boundary')
+const standingPerson={id:3,kind:'person',x:600,y:500,w:64,h:60,posture:'standing'}
+const lyingPerson={id:4,kind:'person',x:600,y:500,w:74,h:34,posture:'lying'}
+const pet={id:5,kind:'pet',petType:'dog',x:600,y:500,w:50,h:38}
+assert.equal(model.collides(565,500,[standingPerson]),true,'rover footprint cannot pass through standing people')
+assert.equal(model.collides(565,500,[lyingPerson]),true,'rover footprint cannot pass through lying people')
+assert.equal(model.collides(570,500,[pet]),true,'rover footprint cannot pass through dogs')
+const cat={id:6,kind:'pet',petType:'cat',x:600,y:500,w:50,h:38}
+assert.equal(model.collides(575,500,[cat]),true,'rover footprint cannot pass through cats')
+const peopleGap=[{...standingPerson,y:500},{...standingPerson,id:7,y:572}]
+assert.equal(model.collides(500,536,peopleGap),false,'rover can travel through a visible gap between standing people')
+assert.equal(model.collides(model.ROVER_RADIUS,500,[]),false,'rover can touch the platform edge')
+assert.equal(model.collides(model.ROVER_RADIUS-1,500,[]),true,'rover footprint cannot cross platform boundary')
 assert.equal(model.castRay(500,500,0,[wall],300),60,'ultrasonic ray reports first wall surface')
 assert.equal(model.castRay(500,500,0,[],300),300,'ultrasonic ray respects maximum range')
 assert.equal(model.visible({x:500,y:500,heading:0}, {x:600,y:500,w:40,h:40}, 150),true,'forward targets are visible')
@@ -51,7 +61,7 @@ assert(varied.some(t=>t.kind==='pet'&&t.petType==='dog')&&varied.some(t=>t.kind=
 assert(new Set(varied.filter(t=>t.kind==='wall').map(t=>t.shape)).size>1,'scenario varies rectangular and circular obstacles')
 assert(varied.filter(t=>t.kind==='wall').some(t=>t.w!==t.h),'scenario includes varied rectangular obstacle dimensions')
 const circleWall={id:90,kind:'wall',shape:'circle',x:600,y:500,w:80,h:80}
-assert.equal(model.collides(540,500,[circleWall]),true,'rover footprint collides with circular obstacle')
+assert.equal(model.collides(550,500,[circleWall]),true,'rover footprint collides with circular obstacle')
 assert.equal(model.castRay(500,500,0,[circleWall],300),60,'ultrasonic ray reports the circular obstacle surface')
 assert.equal(model.thermalAt({x:500,y:500,heading:0},[fire]).label,'FIRE ZONE','thermal estimate derives from fire in the world')
 
