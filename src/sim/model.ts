@@ -11,7 +11,7 @@ export type CameraStatus = { connected: boolean; frame: number }
 export type ThermalSample = { intensity: number; label: string }
 export type UltrasonicSample = { angle: number; distance: number }
 export const SIZE = 1000
-export const ROVER_RADIUS = 22
+export const ROVER_RADIUS = 22 * 0.7
 
 export function makeScenario(seed = Date.now()): Thing[] {
   let state = (seed >>> 0) || 1
@@ -38,10 +38,16 @@ export function makeScenario(seed = Date.now()): Thing[] {
 function separated(a: Thing, b: Thing, gap: number) { return Math.abs(a.x-b.x) >= (a.w+b.w)/2+gap || Math.abs(a.y-b.y) >= (a.h+b.h)/2+gap }
 export function collides(x: number, y: number, things: Thing[], radius = ROVER_RADIUS) {
   if (x - radius < 0 || y - radius < 0 || x + radius > SIZE || y + radius > SIZE) return true
-  return things.some(t => (t.kind === 'wall' || t.kind === 'person' || t.kind === 'pet') && (t.kind === 'wall' && t.shape==='circle'?Math.hypot(x-t.x,y-t.y)<radius+t.w/2:circleRect(x, y, radius, t)))
+  return things.some(t => {
+    if (t.kind === 'wall' && t.shape === 'circle') return Math.hypot(x-t.x,y-t.y) < radius+t.w/2
+    if (t.kind === 'wall') return circleRect(x,y,radius,t)
+    if (t.kind === 'person') return circleRect(x,y,radius,t,42,t.posture === 'lying' ? 84 : 18)
+    if (t.kind === 'pet') return circleRect(x,y,radius,t,t.petType === 'dog' ? 32 : 20,t.petType === 'dog' ? 45 : 39)
+    return false
+  })
 }
-function circleRect(x: number, y: number, radius: number, t: Thing) {
-  const dx = Math.max(Math.abs(x-t.x)-t.w/2, 0), dy = Math.max(Math.abs(y-t.y)-t.h/2, 0)
+function circleRect(x: number, y: number, radius: number, t: Thing, width=t.w, height=t.h) {
+  const dx = Math.max(Math.abs(x-t.x)-width/2, 0), dy = Math.max(Math.abs(y-t.y)-height/2, 0)
   return dx*dx + dy*dy < radius*radius
 }
 export function castRay(x: number, y: number, angle: number, things: Thing[], max = 300) {
