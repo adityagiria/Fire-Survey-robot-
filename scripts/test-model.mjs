@@ -14,6 +14,16 @@ for (let i=0;i<first.length;i++) for (let j=i+1;j<first.length;j++) {
   const a=first[i], b=first[j]
   assert(Math.abs(a.x-b.x)>=(a.w+b.w)/2+12 || Math.abs(a.y-b.y)>=(a.h+b.h)/2+12, 'scenario objects do not overlap')
 }
+for(let seed=0;seed<500;seed++) {
+  const world=model.makeScenario(seed)
+  assert.equal(world.length,18,`seed ${seed} places every scenario object`)
+  assert(world.every(t=>t.x-t.w/2>=0&&t.x+t.w/2<=model.SIZE&&t.y-t.h/2>=0&&t.y+t.h/2<=model.SIZE),`seed ${seed} keeps objects in bounds`)
+  assert(world.every(t=>Math.hypot(t.x-500,t.y-500)>=model.ROVER_RADIUS+72),`seed ${seed} keeps spawn clear`)
+  for(let i=0;i<world.length;i++)for(let j=i+1;j<world.length;j++) {
+    const a=world[i],b=world[j]
+    assert(Math.abs(a.x-b.x)>=(a.w+b.w)/2+12||Math.abs(a.y-b.y)>=(a.h+b.h)/2+12,`seed ${seed} has no overlapping objects`)
+  }
+}
 
 const wall={id:1,kind:'wall',x:600,y:500,w:80,h:80}
 const fire={id:2,kind:'fire',x:600,y:500,w:80,h:80}
@@ -25,6 +35,11 @@ assert.equal(model.castRay(500,500,0,[wall],300),60,'ultrasonic ray reports firs
 assert.equal(model.castRay(500,500,0,[],300),300,'ultrasonic ray respects maximum range')
 assert.equal(model.visible({x:500,y:500,heading:0}, {x:600,y:500,w:40,h:40}, 150),true,'forward targets are visible')
 assert.equal(model.visible({x:500,y:500,heading:0}, {x:400,y:500,w:40,h:40}, 150),false,'targets behind rover are not visible')
+const blocked=[{id:3,kind:'wall',x:550,y:500,w:30,h:100},{id:4,kind:'fire',x:620,y:500,w:30,h:30}]
+assert.equal(model.visible({x:500,y:500,heading:0},blocked[1],200,.8,blocked),false,'wall blocks target visibility')
+assert.equal(model.visible({x:500,y:500,heading:0},blocked[1],200,.8,[blocked[1]]),true,'unblocked target remains visible')
+assert.equal(model.hasLineOfSight(500,500,620,500,blocked),false,'shared line of sight detects intervening wall')
+assert.equal(model.thermalAt({x:500,y:500,heading:0},blocked).label,'COOL FLOOR','thermal sample excludes occluded heat')
 assert.equal(model.thermalAt({x:500,y:500,heading:0},[fire]).label,'FIRE ZONE','thermal estimate derives from fire in the world')
 
 console.log('Simulation model checks passed.')

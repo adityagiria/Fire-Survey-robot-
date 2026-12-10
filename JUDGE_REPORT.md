@@ -125,3 +125,21 @@ There is no real hardware-adapter boundary yet. Types in `src/sim/model.ts` are 
 - Camera, thermal and marker alerts consistently hide/ignore targets occluded by walls; arena fire blocks are visibly yellow.
 - New-scenario event history cannot mix old detections into the active scenario without a clear scenario/time marker.
 - Documentation matches observed behavior and continues to describe all readings as simulated. No hardware-readiness claim is made without real integration evidence.
+
+## 10. Worker correction summary (2026-12-10)
+
+The original independent findings and execution plan above are preserved. The review found no confirmed P0/P1 defects, so the corrections below address the reported P2/P3 items in priority order.
+
+- **E-stop input gating:** Keyboard drive keydown is ignored while E-stop is engaged. Releasing stop clears held inputs, including on-screen controls; a fresh input is needed to move. Focus loss still clears keyboard input.
+- **Shared wall occlusion:** Added `hasLineOfSight` using the world wall ray intersection. Fire/person alert visibility, thermal sampling and thermal grid cells, and camera objects now respect intervening walls. Camera object checks exclude the object itself from blockers. Ultrasonic ray casting is unchanged.
+- **Scenario history:** Generating a new scenario clears prior scenario events and writes a new system event. Rover-only reset retains history and adds an explicit reset event. Marker deduplication and scan observations reset in both cases.
+- **Scenario coverage and placement exhaustion:** The fixed-seed model test now checks 500 seeds for full object counts, bounds, spawn clearance, and non-overlap. `makeScenario` throws a descriptive error if its bounded placement attempts cannot fill the scenario.
+- **Fire marker color:** Arena block and legend colors changed to visibly yellow (`#f2d43d`); the existing fire symbol remains.
+- **Canvas resize:** A `ResizeObserver` and window resize handler trigger redraws for all four canvases at their current CSS dimensions and device pixel ratio.
+- **Documentation:** README now states reset/history behavior, fresh-input stop behavior, and expanded test coverage. No occupancy-map or hardware-readiness claims were added.
+
+### Verification performed
+
+- `npm test` — **PASS**. Includes 500 seeded-world checks, wall visibility and thermal occlusion assertions, collision, boundary, traversal, and ray checks.
+- `npm run build` — **PASS**. TypeScript project build and Vite production bundle completed.
+- Browser keyboard, pointer, visual-color, and responsive-resize smoke checks — **NOT RUN**. The earlier report records that the CUA browser host was unavailable; these interaction and visual behaviors therefore remain unverified in a browser.

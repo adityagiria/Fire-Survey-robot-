@@ -37,7 +37,7 @@ Open the local URL printed by Vite. To make a production build, run `npm run bui
 | `Space` | Emergency stop |
 | On screen direction pad | Same drive commands, press and hold |
 
-Releasing a key or pointer stops the corresponding command. Browser focus loss clears held keys. The emergency stop zeros the simulated motor command; use Release Stop to resume manual input. Pause freezes rover motion, scan, and mission time. Reset restores the initial pose and simulated battery; New scenario also replaces the environment.
+Releasing a key or pointer stops the corresponding command. Browser focus loss clears held keys. The emergency stop zeros the simulated motor command; use Release Stop to resume manual input. Pause freezes rover motion, scan, and mission time. Reset restores the initial pose and simulated battery, clears sensor scan/deduplication state, and retains event history with a system event. New scenario also replaces the environment and starts a fresh event history with a scenario-generated system event. Movement pressed while emergency stop is engaged is ignored; after Release Stop, a fresh key or pointer press is required.
 
 ## Simulation rules and interpretation
 
@@ -69,4 +69,4 @@ The concept hardware includes a Raspberry Pi 5 controller, IR thermal sensor, Ra
 
 ## Verification
 
-Run `npm test` for deterministic world generation, placement, footprint collision, boundaries, fire traversal, range rays, forward visibility, and thermal-source checks. Run `npm run build` for strict TypeScript checking and the production bundle. No lint command is configured.
+Run `npm test` for 500 deterministic scenario seeds, placement bounds/spacing/spawn clearance, footprint collision, boundaries, fire traversal, range rays, wall-occluded visibility, and thermal-source checks. Run `npm run build` for strict TypeScript checking and the production bundle. No lint command is configured.

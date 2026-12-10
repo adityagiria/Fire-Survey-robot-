@@ -23,6 +23,8 @@ export function makeScenario(seed = Date.now()): Thing[] {
       if (things.every(t => separated(candidate, t, 12))) { things.push(candidate); placed++ }
     }
   }
+  const expected=18
+  if(things.length!==expected) throw new Error(`Scenario generation exhausted placement attempts (${things.length}/${expected} objects placed for seed ${seed}).`)
   return things
 }
 function separated(a: Thing, b: Thing, gap: number) { return Math.abs(a.x-b.x) >= (a.w+b.w)/2+gap || Math.abs(a.y-b.y) >= (a.h+b.h)/2+gap }
@@ -52,15 +54,21 @@ export function castRay(x: number, y: number, angle: number, things: Thing[], ma
   }
   return Math.max(0, closest)
 }
-export function visible(p: Pose, t: Thing, range = 290, halfAngle = 0.72) {
+export function visible(p: Pose, t: Thing, range = 290, halfAngle = 0.72, world:Thing[] = [t]) {
   const dx=t.x-p.x, dy=t.y-p.y, d=Math.hypot(dx,dy), a=Math.atan2(Math.sin(Math.atan2(dy,dx)-p.heading),Math.cos(Math.atan2(dy,dx)-p.heading))
-  return d <= range && Math.abs(a) <= halfAngle
+  return d <= range && Math.abs(a) <= halfAngle && hasLineOfSight(p.x,p.y,t.x,t.y,world)
+}
+export function hasLineOfSight(x1:number,y1:number,x2:number,y2:number,things:Thing[]) {
+  const d=Math.hypot(x2-x1,y2-y1)
+  if(d===0)return true
+  const angle=Math.atan2(y2-y1,x2-x1)
+  return castRay(x1,y1,angle,things,d+0.001)>=d-0.001
 }
 export function thermalAt(p: Pose, things: Thing[]): ThermalSample {
   let best = { intensity: 0.08, label: 'COOL FLOOR' }
   for (const t of things) {
     const d = Math.hypot(t.x-p.x,t.y-p.y)
-    if (d > 300 || !visible(p,t,300,0.95)) continue
+    if (d > 300 || !visible(p,t,300,0.95,things)) continue
     const strength = (t.kind === 'fire' ? 0.96 : t.kind === 'person' ? 0.52 : 0.12) * (1-d/420)
     if (strength > best.intensity) best={intensity:strength,label:t.kind==='fire'?'FIRE ZONE':t.kind==='person'?'WARM PRESENCE':'COOL FLOOR'}
   }
