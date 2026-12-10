@@ -6,7 +6,7 @@
 React operations dashboard (src/ui/App.tsx)
   ├─ Three.js 3D arena (src/ui/Scene3D.tsx)
   ├─ keyboard and pointer commands / emergency stop
-  ├─ arena, forward camera projection, thermal grid, local scan map
+  ├─ 3D arena and rover-mounted camera, thermal field, local scan map
   ├─ telemetry and event history
   └─ animation loop reads active command + world refs
           │
@@ -14,7 +14,7 @@ React operations dashboard (src/ui/App.tsx)
           └─ ultrasonic ray casting (src/sim/model.ts)
 ```
 
-Vite serves the client application. There is no server, database, network connection, or active hardware mode. `Thing[]` is the single environment source. Rover pose is maintained in a ref for frame updates and published to React for rendering; sensors, detections, and overlays use this same pose and environment. The Three.js arena and canvas sensor panels are presentations of model state, not independent sources of sensor readings. The 3D arena supports orbit and zoom; movement, collision, and sensor calculations remain in the shared 2D world coordinates.
+Vite serves the client application. There is no server, database, network connection, or active hardware mode. `Thing[]` is the single environment source. Rover pose is maintained in a ref for frame updates and published to React for rendering; sensors, detections, and overlays use this same pose and environment. The Three.js arena and rover-mounted 3D camera share the same scene objects and rover pose; thermal and scan canvases also derive from that world model. The 3D arena supports orbit and zoom; movement, collision, and sensor calculations remain in the shared 2D world coordinates.
 
 ## Simulation loop and world
 
@@ -24,7 +24,7 @@ The animation loop uses a capped elapsed time step, reads held commands, rotates
 
 ## Sensor projections
 
-- **Camera:** a forward perspective-like projection selects visible arena objects by forward distance and lateral angle relative to rover heading. No webcam or Pi Camera is used. The frame counter follows simulation time.
+- **Camera:** a second Three.js renderer draws the shared 3D scene from a virtual camera mounted at the rover front. It follows the same pose and scenario objects as the 3D arena. No webcam or Pi Camera is used; the frame counter is simulated.
 - **Thermal:** a 12 × 8 illustrative relative heat grid draws fire hot, people warm, and floor cool from their coordinates in the same world. The current forward thermal estimate uses the nearest visible heat source. The percentage is relative intensity, not a temperature.
 - **Ultrasonic/servo:** servo angle oscillates over approximately ±58 degrees. Every 0.18 seconds, a ray originates at the rover and finds the closest wall rectangle or square platform boundary analytically. It does not detect people/fire. Observed hit coordinates accumulate in the local map; the map separately includes colored world-context markers.
 - **Battery:** a resettable 100% estimate drains at an illustrative idle rate and faster while driving or turning. Motor activity reflects held commands. No voltage, current, RPM, or physical battery state is measured.

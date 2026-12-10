@@ -7,7 +7,7 @@ The versions below are declared by `package.json`; npm resolves compatible patch
 | UI | React / React DOM | 18.3.1 | Dashboard components and state |
 | Language | TypeScript | 5.6.3 | UI and simulation model |
 | 3D scene | Three.js | declared in `package.json` | WebGL arena, lighting, shadows, rover/object models, orbit camera |
-| Canvas | Browser Canvas 2D API | Browser provided | Camera-like projection, thermal grid, scan map |
+| Canvas | Browser Canvas 2D API | Browser provided | Thermal grid and ultrasonic map overlays |
 | Styling | CSS | Browser provided | Responsive dark operations console |
 | Icons | lucide-react | 0.468.0 | Dashboard iconography |
 | Dev server/build | Vite + React plugin | 6.4.6 / 4.7.0 | Local development and optimized static build |

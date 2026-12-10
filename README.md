@@ -9,7 +9,7 @@ A browser based digital twin for the Fire Reconnaissance and Survey Rover commun
 - 1000 × 1000 survey platform rendered as a lit, orbitable 3D scene with warm beige traversable floor, nine yellow traversable fire zones with varied sizes and smaller ember pixels, and ten black solid obstacles with randomized dimensions and rectangular or circular shapes.
 - Reproducible seeded scenario generation through `makeScenario(seed)` with varied fire-zone sizes, randomized rectangular and circular obstacles, larger human markers in standing and explicitly simulated lying poses, and distinct dog/cat pet markers; the UI's New scenario action generates a fresh random seed.
 - Smooth keyboard and pointer drive controls, rover footprint collision, solid platform boundaries, pause, reset, zoom, and emergency stop.
-- Camera like forward projection, relative thermal grid, and servo swept ultrasonic ray observations derived from the same arena objects and rover pose.
+- A rover-mounted virtual camera rendered from the shared 3D scene, relative thermal field, and servo-swept ultrasonic observations derived from the same world and rover pose.
 - Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.
 - Simulated rover position, heading, commanded speed/motor state, and battery estimate.
 - Orbitable 3D arena with mouse/touch drag and wheel zoom, plus a responsive operations console.
@@ -47,7 +47,7 @@ Releasing a key or pointer stops the corresponding command. Browser focus loss c
 - Fire and human marker placement is randomized, bounded, and spaced apart; the spawn area is kept clear. Pass an integer seed to `makeScenario(seed)` for repeatable scenarios.
 - The rover's circular footprint is checked against platform bounds and wall rectangles. It can cross fire zones and human markers.
 - Ultrasonic rays report the nearest black wall or platform boundary. They do not detect fire or people. The local map accumulates observed hit points; colored fire/person markers are world context, not ultrasonic returns.
-- Simulated camera rendering uses the arena's object coordinates and heading. It does not access a webcam and does not represent an active Pi Camera.
+- The simulated camera is rendered from a virtual camera attached to the rover in the shared Three.js scene. It does not access a webcam and does not represent an active Pi Camera.
 - Thermal intensity is illustrative and relative. No calibrated temperature value or sensor resolution is claimed.
 - Battery starts at 100% and drains slowly while idle and faster during drive/turn commands. It is an estimate only.
 - A first fire/person detection event is recorded once per marker for each scenario; resetting clears deduplication state.
