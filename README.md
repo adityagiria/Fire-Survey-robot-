@@ -9,7 +9,7 @@ A browser based digital twin for the Fire Reconnaissance and Survey Rover commun
 - 1000 × 1000 survey platform rendered as a lit, orbitable 3D scene with warm beige traversable floor, sixteen traversable fire zones with tall animated flames, rising smoke, and scorched ground, plus ten solid obstacles rendered as charred masonry ruins with rubble and cracked surfaces.
 - Reproducible seeded scenario generation through `makeScenario(seed)` with varied fire-zone sizes, randomized rectangular and circular obstacles, reference-inspired block humanoid markers in standing and explicitly simulated prone poses, and blocky cat/dog figures with varied coat colors; the UI's New scenario action generates a fresh random seed.
 - Smooth keyboard and pointer drive controls, rover footprint collision, solid platform boundaries, pause, reset, zoom, and emergency stop.
-- A rover-mounted virtual camera rendered from the shared 3D scene, relative thermal field, and servo-swept ultrasonic observations derived from the same world and rover pose.
+- A rover-mounted virtual camera rendered from the shared 3D scene, whole-area thermal map with cool person/pet signatures, and servo-swept ultrasonic observations derived from the same world and rover pose.
 - Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.
 - Simulated rover position, heading, commanded speed/motor state, and battery estimate.
 - Orbitable 3D arena with mouse/touch drag and wheel zoom, plus a responsive operations console.
@@ -28,7 +28,7 @@ Open the local URL printed by Vite. To make a production build, run `npm run bui
 
 ## Controls
 
-Drag the arena to orbit the 3D view and use the scroll wheel or on-screen zoom controls to adjust distance. The view is presentation-only; movement, collision, and sensors continue to use the shared top-down simulation coordinates.
+Drag the arena to orbit the 3D view and use the scroll wheel or on-screen zoom controls to adjust distance. Use the arena full-screen button for a large survey view with camera and thermal panels pinned at the top corners. The view is presentation-only; movement, collision, and sensors continue to use the shared top-down simulation coordinates.
 
 
 | Input | Action |

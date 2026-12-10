@@ -25,7 +25,7 @@ The animation loop uses a capped elapsed time step, reads held commands, rotates
 ## Sensor projections
 
 - **Camera:** a second Three.js renderer draws the shared 3D scene from a virtual camera mounted at the rover front. It follows the same pose and scenario objects as the 3D arena. No webcam or Pi Camera is used; the frame counter is simulated.
-- **Thermal:** a smooth forward heat field uses distinct fire, human, and pet palettes with target contours. It shares the world coordinates and visibility rules; the displayed percentage is relative intensity, not a temperature.
+- **Thermal:** a top-down whole-area heat map treats the survey environment as hot from widespread fire, with fire sources brighter and people/pets represented by cold blue signatures. It shares the scenario coordinates; colors are illustrative and not calibrated temperatures.
 - **Ultrasonic/servo:** the 3D sensor ray ends at the nearest wall or platform boundary, and the 2D map shows the ±58 degree sweep sector, range rings, and accumulated echoes. Servo angle oscillates over approximately ±58 degrees. Every 0.18 seconds, a ray originates at the rover and finds the closest wall rectangle or square platform boundary analytically. It does not detect people/fire. Observed hit coordinates accumulate in the local map; the map separately includes colored world-context markers.
 - **Battery:** a resettable 100% estimate drains at an illustrative idle rate and faster while driving or turning. Motor activity reflects held commands. No voltage, current, RPM, or physical battery state is measured.
 
