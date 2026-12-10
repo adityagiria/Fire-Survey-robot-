@@ -48,7 +48,7 @@ export default function Scene3D({things,pose,servo,zoom}:{things:Thing[];pose:Po
         const coat=t.petType==='dog'?petDog:petCat;const body=new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),coat);body.scale.set(1.25,.68,.72);body.position.y=.3;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),coat);head.position.set(.3,.39,0);head.castShadow=true;group.add(head);if(t.petType==='cat')for(const side of [-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.09,.23,5),coat);ear.position.set(.25,.62,side*.12);group.add(ear)}
       }
     }
-    const rover=new THREE.Group();scene.add(rover)
+    const rover=new THREE.Group();rover.scale.setScalar(.72);scene.add(rover)
     const trackMat=mat('#17211d'),bodyMat=mat('#365849'),glass= new THREE.MeshStandardMaterial({color:'#15231e',metalness:.25,roughness:.28}),mint= new THREE.MeshStandardMaterial({color:'#83e0b7',emissive:'#37ad7e',emissiveIntensity:.7})
     for(const side of [-1,1]){const track=new THREE.Mesh(new THREE.BoxGeometry(.28,.48,1.05),trackMat);track.position.set(side*.43,.31,0);track.castShadow=true;rover.add(track);for(let i=0;i<5;i++){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.31,12),mat('#53665a'));wheel.rotation.z=Math.PI/2;wheel.position.set(side*.45,.15,-.42+i*.21);rover.add(wheel)}}
     const chassis=new THREE.Mesh(new THREE.BoxGeometry(.72,.44,.94),bodyMat);chassis.position.y=.5;chassis.castShadow=true;rover.add(chassis);const cab=new THREE.Mesh(new THREE.BoxGeometry(.46,.22,.44),glass);cab.position.set(0,.82,.05);cab.castShadow=true;rover.add(cab);const nose=new THREE.Mesh(new THREE.ConeGeometry(.16,.35,4),mint);nose.rotation.x=-Math.PI/2;nose.position.set(0,.6,-.62);rover.add(nose)
