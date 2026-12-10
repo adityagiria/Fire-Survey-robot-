@@ -42,6 +42,12 @@ assert.equal(model.hasLineOfSight(500,500,620,500,blocked),false,'shared line of
 assert.equal(model.thermalAt({x:500,y:500,heading:0},blocked).label,'COOL FLOOR','thermal sample excludes occluded heat')
 assert(model.makeScenario(123).some(t=>t.kind==='pet'),'scenario includes simulated pet markers')
 assert(model.makeScenario(123).some(t=>t.kind==='person'&&t.posture==='lying'),'scenario includes explicitly simulated lying people')
+const varied=model.makeScenario(9876)
+const fireSizes=new Set(varied.filter(t=>t.kind==='fire').map(t=>t.w))
+assert(fireSizes.size>1,'fire zone dimensions vary between markers')
+assert(varied.filter(t=>t.kind==='fire').every(t=>t.w>=48&&t.w<=104&&t.h===t.w),'fire sizes remain within configured bounds')
+assert(varied.filter(t=>t.kind==='person').every(t=>t.w>58&&t.h>30),'human models use enlarged footprints')
+assert(varied.some(t=>t.kind==='pet'&&t.petType==='dog')&&varied.some(t=>t.kind==='pet'&&t.petType==='cat'),'scenario contains distinct dog and cat markers')
 assert.equal(model.thermalAt({x:500,y:500,heading:0},[fire]).label,'FIRE ZONE','thermal estimate derives from fire in the world')
 
 console.log('Simulation model checks passed.')
