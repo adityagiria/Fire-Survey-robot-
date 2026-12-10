@@ -6,8 +6,8 @@ A browser based digital twin for the Fire Reconnaissance and Survey Rover commun
 
 ## Features
 
-- 1000 × 1000 survey platform rendered as a lit, orbitable 3D scene with warm beige traversable floor, nine yellow traversable fire zones with varied sizes and smaller ember pixels, and ten black solid obstacles with randomized dimensions and rectangular or circular shapes.
-- Reproducible seeded scenario generation through `makeScenario(seed)` with varied fire-zone sizes, randomized rectangular and circular obstacles, larger human markers in standing and explicitly simulated lying poses, and distinct dog/cat pet markers; the UI's New scenario action generates a fresh random seed.
+- 1000 × 1000 survey platform rendered as a lit, orbitable 3D scene with warm beige traversable floor, sixteen traversable fire zones with tall animated flames, rising smoke, and scorched ground, plus ten solid obstacles rendered as charred masonry ruins with rubble and cracked surfaces.
+- Reproducible seeded scenario generation through `makeScenario(seed)` with varied fire-zone sizes, randomized rectangular and circular obstacles, reference-inspired block humanoid markers in standing and explicitly simulated prone poses, and blocky cat/dog figures with varied coat colors; the UI's New scenario action generates a fresh random seed.
 - Smooth keyboard and pointer drive controls, rover footprint collision, solid platform boundaries, pause, reset, zoom, and emergency stop.
 - A rover-mounted virtual camera rendered from the shared 3D scene, relative thermal field, and servo-swept ultrasonic observations derived from the same world and rover pose.
 - Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.

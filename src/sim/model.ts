@@ -17,7 +17,7 @@ export function makeScenario(seed = Date.now()): Thing[] {
   let state = (seed >>> 0) || 1
   const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296 }
   const things: Thing[] = []; let id = 1
-  for (const [kind, count] of [['wall', 10], ['fire', 9], ['person', 4], ['pet', 2]] as const) {
+  for (const [kind, count] of [['wall', 10], ['fire', 16], ['person', 4], ['pet', 2]] as const) {
     let placed = 0, attempts = 0
     while (placed < count && attempts++ < 1200) {
       const posture=kind==='person'?(placed%2===0?'lying':'standing'):undefined
@@ -31,7 +31,7 @@ export function makeScenario(seed = Date.now()): Thing[] {
       if (things.every(t => separated(candidate, t, 12))) { things.push(candidate); placed++ }
     }
   }
-  const expected=25
+  const expected=32
   if(things.length!==expected) throw new Error(`Scenario generation exhausted placement attempts (${things.length}/${expected} objects placed for seed ${seed}).`)
   return things
 }
