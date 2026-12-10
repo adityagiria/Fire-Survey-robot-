@@ -1,0 +1,69 @@
+export type Kind = 'fire' | 'wall' | 'person'
+export type Thing = { id: number; kind: Kind; x: number; y: number; w: number; h: number; severity?: number }
+export type Pose = { x: number; y: number; heading: number }
+export type EventItem = { id: number; time: string; type: 'FIRE' | 'HUMAN' | 'RANGE' | 'SYSTEM'; text: string }
+export type MotorCommand = { throttle: number; steering: number; enabled: boolean }
+export type RoverTelemetry = Pose & { speed: number; motor: MotorCommand; battery: number }
+export type CameraStatus = { connected: boolean; frame: number }
+export type ThermalSample = { intensity: number; label: string }
+export type UltrasonicSample = { angle: number; distance: number }
+export const SIZE = 1000
+export const ROVER_RADIUS = 22
+
+export function makeScenario(seed = Date.now()): Thing[] {
+  let state = (seed >>> 0) || 1
+  const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296 }
+  const things: Thing[] = []; let id = 1
+  for (const [kind, count, w, h] of [['wall', 10, 72, 58], ['fire', 5, 68, 68], ['person', 3, 38, 38]] as const) {
+    let placed = 0, attempts = 0
+    while (placed < count && attempts++ < 1200) {
+      const x = 55 + Math.floor(random() * 890), y = 55 + Math.floor(random() * 890)
+      if (Math.hypot(x - 500, y - 500) < ROVER_RADIUS + 72) continue
+      const candidate: Thing = { id: id++, kind, x, y, w, h, severity: kind === 'fire' ? Math.round(35 + random() * 65) : undefined }
+      if (things.every(t => separated(candidate, t, 12))) { things.push(candidate); placed++ }
+    }
+  }
+  return things
+}
+function separated(a: Thing, b: Thing, gap: number) { return Math.abs(a.x-b.x) >= (a.w+b.w)/2+gap || Math.abs(a.y-b.y) >= (a.h+b.h)/2+gap }
+export function collides(x: number, y: number, things: Thing[], radius = ROVER_RADIUS) {
+  if (x - radius < 0 || y - radius < 0 || x + radius > SIZE || y + radius > SIZE) return true
+  return things.some(t => t.kind === 'wall' && circleRect(x, y, radius, t))
+}
+function circleRect(x: number, y: number, radius: number, t: Thing) {
+  const dx = Math.max(Math.abs(x-t.x)-t.w/2, 0), dy = Math.max(Math.abs(y-t.y)-t.h/2, 0)
+  return dx*dx + dy*dy < radius*radius
+}
+export function castRay(x: number, y: number, angle: number, things: Thing[], max = 300) {
+  const dx = Math.cos(angle), dy = Math.sin(angle)
+  // Analytic intersection keeps the first hit correct even for narrow obstacles.
+  let closest = max
+  const tx = dx > 0 ? (SIZE-x)/dx : dx < 0 ? -x/dx : Infinity
+  const ty = dy > 0 ? (SIZE-y)/dy : dy < 0 ? -y/dy : Infinity
+  closest = Math.min(closest, tx > 0 ? tx : Infinity, ty > 0 ? ty : Infinity)
+  for (const t of things) if (t.kind === 'wall') {
+    const left=t.x-t.w/2, right=t.x+t.w/2, top=t.y-t.h/2, bottom=t.y+t.h/2
+    let lo=0, hi=closest
+    for (const [p,q] of [[-dx,x-left],[dx,right-x],[-dy,y-top],[dy,bottom-y]] as const) {
+      if (Math.abs(p)<1e-9) { if(q<0){lo=Infinity;break} }
+      else { const r=q/p; if(p<0)lo=Math.max(lo,r); else hi=Math.min(hi,r) }
+    }
+    if (lo<=hi && lo>0) closest=Math.min(closest,lo)
+  }
+  return Math.max(0, closest)
+}
+export function visible(p: Pose, t: Thing, range = 290, halfAngle = 0.72) {
+  const dx=t.x-p.x, dy=t.y-p.y, d=Math.hypot(dx,dy), a=Math.atan2(Math.sin(Math.atan2(dy,dx)-p.heading),Math.cos(Math.atan2(dy,dx)-p.heading))
+  return d <= range && Math.abs(a) <= halfAngle
+}
+export function thermalAt(p: Pose, things: Thing[]): ThermalSample {
+  let best = { intensity: 0.08, label: 'COOL FLOOR' }
+  for (const t of things) {
+    const d = Math.hypot(t.x-p.x,t.y-p.y)
+    if (d > 300 || !visible(p,t,300,0.95)) continue
+    const strength = (t.kind === 'fire' ? 0.96 : t.kind === 'person' ? 0.52 : 0.12) * (1-d/420)
+    if (strength > best.intensity) best={intensity:strength,label:t.kind==='fire'?'FIRE ZONE':t.kind==='person'?'WARM PRESENCE':'COOL FLOOR'}
+  }
+  return best
+}
+export function stamp() { return new Date().toLocaleTimeString([], { hour12: false }) }

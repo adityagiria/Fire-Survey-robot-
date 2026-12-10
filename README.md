@@ -1,156 +1,72 @@
-# Fire Recon — Fire Reconnaissance and Survey Rover
+# FIRE RECON — Fire Reconnaissance Rover Control System
 
-A browser-based digital twin and control dashboard for a remotely operated fire-survey rover. The software simulation allows the team to demonstrate rover navigation, thermal sensing, ultrasonic scanning/mapping, camera surveillance, and operator controls before the physical Raspberry Pi 5 rover is assembled.
+A browser based digital twin for the Fire Reconnaissance and Survey Rover community project from the Department of Robotics and Artificial Intelligence, Dayananda Sagar College of Engineering. It provides a controllable top down rover simulation with synchronized camera, illustrative thermal, ultrasonic scan, telemetry, and mission events.
 
-> **Important:** This repository's simulation is not a real fire-response device. Simulated camera, IR, ultrasonic, battery, and motor values are not physical measurements. Do not use the software as a substitute for tested emergency-response equipment.
+> This is a software simulation and demonstration tool, not a fire response device. Camera, thermal, range, movement, and battery values are generated estimates, not physical measurements.
 
-## Project context
+## Features
 
-The physical rover concept includes:
+- 1000 × 1000 survey platform with white traversable floor, yellow traversable fire zones, black solid obstacles, and peach simulated human markers.
+- Reproducible seeded scenario generation through `makeScenario(seed)`; the UI's New scenario action generates a fresh random seed.
+- Smooth keyboard and pointer drive controls, rover footprint collision, solid platform boundaries, pause, reset, zoom, and emergency stop.
+- Camera like forward projection, relative thermal grid, and servo swept ultrasonic ray observations derived from the same arena objects and rover pose.
+- Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.
+- Simulated rover position, heading, commanded speed/motor state, and battery estimate.
+- Responsive operations console for desktop and narrow screens.
 
-- Raspberry Pi 5 as the central computing platform.
-- IR sensors for thermal sensing and heat-map visualization.
-- Raspberry Pi Camera Module for remote visual monitoring.
-- Ultrasonic sensor(s) for range sensing and mapping.
-- Servo motor to rotate the ultrasonic sensor.
-- Motor drivers and motors for movement.
-- Lithium-polymer battery.
-- Metal chassis.
+## Requirements and setup
 
-The base project presentation also discusses human detection, possible fall/posture analysis, YOLO-based vision, and a wheel-belt rover concept. These should be treated as planned or future capabilities unless they are separately implemented and verified. A coloured human marker in the simulation is not a trained AI detection model and does not establish that a person is unconscious.
+- Node.js 20 or newer (Vite 6 runtime requirement).
+- npm 10 or newer.
 
-## Digital twin environment
+```sh
+npm install
+npm run dev
+```
 
-The first software milestone uses a top-down 2D square platform.
-
-| Visual element | Meaning | Rover interaction |
-|---|---|---|
-| White floor | Navigable survey platform | Traversable |
-| Yellow block | Fire zone | Traversable; may trigger thermal/fire alerts |
-| Black block | Solid obstacle | Collision must prevent entry |
-| Peach block | Simulated human marker | Detectable presence marker |
-| Rover | Simulated mobile platform | Controlled by keyboard and on-screen controls |
-
-Scenario generation should place objects randomly while avoiding invalid overlaps and the rover's starting position. A reset/regenerate feature should create a new controlled test scenario.
-
-## Dashboard requirements
-
-- Main 2D rover simulation.
-- Keyboard and on-screen movement controls.
-- Emergency stop.
-- Simulated thermal imaging panel.
-- Simulated camera viewport that follows rover position and heading.
-- Simulated ultrasonic sensor with rotating servo scan.
-- Local radar or occupancy-map visualization.
-- Position, heading, speed, motor state, and simulated battery telemetry.
-- Fire and human-presence alerts.
-- Timestamped event history.
-- Pause, reset, and scenario regeneration.
-- Responsive command-centre layout.
+Open the local URL printed by Vite. To make a production build, run `npm run build`; to serve that build locally, run `npm run preview`.
 
 ## Controls
 
-| Key | Action |
+| Input | Action |
 |---|---|
-| `W` / `Arrow Up` | Forward |
-| `S` / `Arrow Down` | Reverse |
-| `A` / `Arrow Left` | Rotate left |
-| `D` / `Arrow Right` | Rotate right |
+| `W` / `Arrow Up` | Move forward while held |
+| `S` / `Arrow Down` | Reverse while held |
+| `A` / `Arrow Left` | Rotate left while held |
+| `D` / `Arrow Right` | Rotate right while held |
 | `Space` | Emergency stop |
+| On screen direction pad | Same drive commands, press and hold |
 
-The application should also provide on-screen controls. Releasing a movement key should stop the corresponding movement. Emergency stop must override active movement commands.
+Releasing a key or pointer stops the corresponding command. Browser focus loss clears held keys. The emergency stop zeros the simulated motor command; use Release Stop to resume manual input. Pause freezes rover motion, scan, and mission time. Reset restores the initial pose and simulated battery; New scenario also replaces the environment.
 
-## Simulation and sensor interpretation
+## Simulation rules and interpretation
 
-### Thermal panel
+- Fire and human marker placement is randomized, bounded, and spaced apart; the spawn area is kept clear. Pass an integer seed to `makeScenario(seed)` for repeatable scenarios.
+- The rover's circular footprint is checked against platform bounds and wall rectangles. It can cross fire zones and human markers.
+- Ultrasonic rays report the nearest black wall or platform boundary. They do not detect fire or people. The local map accumulates observed hit points; colored fire/person markers are world context, not ultrasonic returns.
+- Simulated camera rendering uses the arena's object coordinates and heading. It does not access a webcam and does not represent an active Pi Camera.
+- Thermal intensity is illustrative and relative. No calibrated temperature value or sensor resolution is claimed.
+- Battery starts at 100% and drains slowly while idle and faster during drive/turn commands. It is an estimate only.
+- A first fire/person detection event is recorded once per marker for each scenario; resetting clears deduplication state.
 
-The simulated IR view derives its heat pattern from the same world used by the arena. Fire zones should appear as high-heat regions, human markers as distinguishable warm regions, and ordinary floor as cooler background. Any displayed temperature is illustrative unless a real sensor calibration model is implemented.
+Human markers are not an AI model. YOLO detection and posture/fall analysis discussed in the project presentation are future integration points; no person state implies injury or unconsciousness.
 
-### Ultrasonic mapping
+## Architecture
 
-The simulated ultrasonic sensor should rotate through a configurable angular range using a virtual servo. Range rays should originate from the rover's sensor position and stop at the first obstacle or boundary. The local map should be built from scan observations, not falsely presented as a physical measurement.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the simulation loop, data flow, module boundaries, and future adapter interfaces. The initial application has no backend or hardware mode. See [TECH_STACK.md](TECH_STACK.md) for the packages and versions recorded for this repository.
 
-### Camera panel
+## Limitations and hardware integration
 
-The simulated camera view should be generated from the environment and follow rover position and heading. It must not access the user's webcam or imply a physical Pi Camera is connected.
+The browser simulation does not provide validated robotics physics, calibrated IR, ultrasonic noise modeling, physical battery state of charge, Pi Camera frames, AI person recognition, or real communications. Scenario markers and detections are demonstration data.
 
-### Human and fire events
+The concept hardware includes a Raspberry Pi 5 controller, IR thermal sensor, Raspberry Pi camera, ultrasonic sensor on a servo, motor driver/motors, LiPo battery, and metal chassis. Connecting those parts requires a separately implemented and tested Pi communication service, sensor and motor adapters, authentication, command validation/limits, communication-loss handling, and an independent emergency-stop strategy. Do not expose unauthenticated motor commands to the public internet or use this simulator as emergency equipment.
 
-Peach blocks are simulated human-presence markers. Yellow blocks are known fire zones. Events should be generated according to defined sensor/camera visibility or range conditions and should be deduplicated. Fall/posture analysis and YOLO integration are future modules unless a real model is integrated and tested.
+## Troubleshooting
 
-## Technology stack
+- If dependencies are missing, run `npm install` from the repository root.
+- If the browser shows a blank page, inspect the browser developer console and Vite terminal for TypeScript or module errors.
+- If a held key continues after switching applications, return to the page; focus loss clears the active command. Space or the on screen emergency stop also stops motion.
 
-The exact framework, libraries, and versions must be documented from the actual repository after implementation. Do not assume this README's project description proves that a particular framework or package is installed.
+## Verification
 
-See `TECH_STACK.md` for the verified stack and `ARCHITECTURE.md` for the implemented design, if those files are present.
-
-## Getting started
-
-The exact commands depend on the framework and package manager used by this repository. After inspecting the project, replace this section with verified commands.
-
-Typical workflow:
-
-1. Install the documented runtime (for example, a supported Node.js version if the project uses a JavaScript/TypeScript frontend).
-2. Install dependencies using the repository's package manager and lockfile.
-3. Start the development server using the script defined in `package.json` or the equivalent project configuration.
-4. Open the local URL printed by the development server.
-5. Start or reset the simulation and test the keyboard controls.
-
-Do not copy generic commands blindly. Use the commands actually defined by the repository.
-
-## Suggested verification checklist
-
-- [ ] Application starts using documented commands.
-- [ ] Arena and all tile types render.
-- [ ] Random generation avoids invalid overlaps.
-- [ ] Rover moves with WASD and arrow keys.
-- [ ] Key release stops movement.
-- [ ] Space activates emergency stop.
-- [ ] Black obstacles block the full rover footprint.
-- [ ] Platform boundaries block movement.
-- [ ] Yellow fire tiles remain traversable.
-- [ ] Peach markers can trigger human-presence events.
-- [ ] Camera follows the rover and displays the same world.
-- [ ] Thermal visualization corresponds to world objects.
-- [ ] Servo angle sweeps and ultrasonic rays respect obstacles.
-- [ ] Local map updates from scan observations.
-- [ ] Alerts and event history update without duplicate spam.
-- [ ] Reset restores a valid initial state.
-- [ ] Responsive layout remains usable.
-- [ ] Build, lint, and tests pass.
-
-## Safety and limitations
-
-- This is a controlled simulation and demonstration tool, not a certified fire-response system.
-- Do not test a prototype in a real fire or hazardous environment.
-- Simulated temperature, range, battery, speed, and camera data are not real sensor measurements.
-- Human-marker detection is not equivalent to validated human recognition or fall detection.
-- A physical rover requires electrical, mechanical, thermal, battery, and communications safety validation.
-- A real Raspberry Pi 5 integration requires sensor drivers, motor-control interfaces, a communication protocol, authentication, command validation, loss-of-connection handling, and an independently tested emergency-stop mechanism.
-- Never expose unauthenticated motor-control endpoints to the public internet.
-
-## Future hardware integration
-
-The software should separate simulation data sources from hardware adapters. Future adapters may connect:
-
-- Raspberry Pi Camera stream.
-- IR sensor readings.
-- Ultrasonic distance samples.
-- Servo angle feedback/commands.
-- Motor driver commands and telemetry.
-- Battery monitoring circuitry.
-
-Hardware mode must remain clearly marked unavailable until the Raspberry Pi service and physical components are connected and tested.
-
-## Project presentation alignment
-
-The base presentation describes:
-- The problem of surveying hazardous, smoke-filled environments.
-- A remotely operated rover to survey areas and relay information.
-- Camera and IR data acquisition.
-- Raspberry Pi-based processing.
-- Human detection and possible fall/posture analysis.
-- A centralized monitoring dashboard.
-- Future assembly, camera integration, wireless communication, and system testing.
-
-The digital twin is intended to support controlled software development and demonstration of these project goals while physical assembly is pending.
+Run `npm test` for deterministic world generation, placement, footprint collision, boundaries, fire traversal, range rays, forward visibility, and thermal-source checks. Run `npm run build` for strict TypeScript checking and the production bundle. No lint command is configured.

@@ -1,63 +1,37 @@
 # Architecture — Fire Recon Digital Twin
 
-## Purpose
-
-Describe the intended architecture for a browser-based digital twin of the Fire Reconnaissance and Survey Rover. Update this document to match the actual implementation after the code is built.
-
-## High-level data flow
+## Implemented layout
 
 ```text
-                +-----------------------------+
-                |      Dashboard UI           |
-                | Arena / Camera / Thermal     |
-                | Ultrasonic / Controls       |
-                | Alerts / Telemetry          |
-                +--------------+--------------+
-                               |
-                               v
-                +-----------------------------+
-                |     Simulation Controller   |
-                | Shared world state + tick   |
-                +--------------+--------------+
-                               |
-             +-----------------+-----------------+
-             |                 |                 |
-             v                 v                 v
-      Rover Dynamics      Sensor Simulator   Event Manager
-      Movement            IR / thermal       Fire events
-      Heading             Ultrasonic          Human events
-      Collision           Servo scan          Event history
-             |                 |                 |
-             +-----------------+-----------------+
-                               |
-                               v
-                     Shared World Model
-                               |
-                               v
-                 Rendered dashboard projections
-
-Future:
-Simulation Data Source <---- adapter boundary ----> Raspberry Pi 5 service
+React operations dashboard (src/ui/App.tsx)
+  ├─ keyboard and pointer commands / emergency stop
+  ├─ arena, forward camera projection, thermal grid, local scan map
+  ├─ telemetry and event history
+  └─ animation loop reads active command + world refs
+          │
+          ├─ scenario, footprint collision, visibility, thermal estimate
+          └─ ultrasonic ray casting (src/sim/model.ts)
 ```
 
-## Core modules
+Vite serves the client application. There is no server, database, network connection, or active hardware mode. `Thing[]` is the single environment source. Rover pose is maintained in a ref for frame updates and published to React for rendering; sensors, detections, and overlays use this same pose and environment. Canvas drawing is a presentation of model state, not an independent source of sensor readings.
 
-1. **World model** — platform bounds, floor, fire zones, obstacles, human markers, rover pose, and scenario seed.
-2. **Rover dynamics** — movement commands, heading, speed, and time-step updates.
-3. **Collision system** — rover footprint against obstacles and platform boundaries.
-4. **Thermal simulator** — derives illustrative heat values from world objects.
-5. **Ultrasonic simulator** — servo sweep, ray casting, range samples, and local map observations.
-6. **Camera simulator** — renders a forward-facing view from rover pose.
-7. **Event manager** — deduplicated fire/human/range events and event history.
-8. **Dashboard UI** — visualizes the shared world and provides operator controls.
-9. **Data-source adapter** — separates simulated data from future physical hardware data.
+## Simulation loop and world
 
-## Consistency requirement
+The world is a 1000 × 1000 coordinate square (100 units represent one illustrative metre in the UI). `makeScenario(seed)` uses a deterministic linear congruential generator to place bounded fire, wall, and person rectangles while leaving the center spawn clear and enforcing non-overlap spacing. The user interface passes an implicit time based seed when generating a replacement scenario; callers can supply an integer seed for reproducibility.
 
-All views must derive from one coherent world state. Do not independently randomize arena objects, camera objects, thermal hotspots, or ultrasonic obstacles. The camera, thermal view, sensor rays, alerts, and telemetry must agree about object positions and rover pose.
+The animation loop uses a capped elapsed time step, reads held commands, rotates at a fixed illustrative rate, and translates at an illustrative 130 units per second. `collides` tests the rover's circular 22-unit radius against bounds and wall rectangles. Position is rejected on collision while heading may continue to rotate. Fire and person markers are traversable. The browser clears active commands on window blur; Space and the emergency stop button disable movement commands. Pause stops movement, scan, and the displayed mission clock.
 
-## Hardware boundary
+## Sensor projections
 
-Define typed interfaces for rover telemetry, motor commands, camera status/frames, thermal samples, ultrasonic samples, servo angle, and events. The simulation adapter is the only active data source in the initial milestone. A future Raspberry Pi adapter may implement the same interfaces.
+- **Camera:** a forward perspective-like projection selects visible arena objects by forward distance and lateral angle relative to rover heading. No webcam or Pi Camera is used. The frame counter follows simulation time.
+- **Thermal:** a 12 × 8 illustrative relative heat grid draws fire hot, people warm, and floor cool from their coordinates in the same world. The current forward thermal estimate uses the nearest visible heat source. The percentage is relative intensity, not a temperature.
+- **Ultrasonic/servo:** servo angle oscillates over approximately ±58 degrees. Every 0.18 seconds, a ray originates at the rover and finds the closest wall rectangle or square platform boundary analytically. It does not detect people/fire. Observed hit coordinates accumulate in the local map; the map separately includes colored world-context markers.
+- **Battery:** a resettable 100% estimate drains at an illustrative idle rate and faster while driving or turning. Motor activity reflects held commands. No voltage, current, RPM, or physical battery state is measured.
 
-Hardware mode is not operational merely because an interface exists. It requires a Raspberry Pi service, sensor and motor drivers, communication protocol, authentication, command limits, communication-loss handling, and independent emergency-stop validation.
+Fire and person detections use the same forward visibility predicate and range. Event IDs are deduplicated by marker ID within a scenario/reset cycle. A proximity warning is raised below 0.85 m and rearms after the range exceeds 1.1 m. Event history is bounded to 40 entries.
+
+## Types and future hardware boundary
+
+`src/sim/model.ts` defines `Pose`, `RoverTelemetry`, `MotorCommand`, `CameraStatus`, `ThermalSample`, `UltrasonicSample`, and `EventItem` types as initial adapter contracts. The browser currently uses the simulation directly; these types do not imply an operational hardware adapter. A future data-source interface should provide telemetry, camera status/frames, thermal readings, ultrasonic samples, servo angle, and accept validated motor commands. That adapter will require a Raspberry Pi 5 service and real drivers.
+
+Before physical motor control, add authentication, strict command validation and limits, communication-loss behavior, and an independently tested emergency stop. Never expose an unauthenticated control endpoint to the public internet. YOLO person detection and posture/fall analysis remain future modules.
