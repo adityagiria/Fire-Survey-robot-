@@ -8,7 +8,7 @@ const model = await import(`data:text/javascript;base64,${Buffer.from(js).toStri
 
 const first = model.makeScenario(12345)
 assert.deepEqual(model.makeScenario(12345), first, 'seeded worlds are reproducible')
-assert.equal(first.length, 18, 'scenario contains the documented number of objects')
+assert.equal(first.length, 21, 'scenario contains the documented number of objects')
 assert(first.every(t => Math.hypot(t.x - 500, t.y - 500) >= model.ROVER_RADIUS + 72), 'spawn area is clear')
 for (let i=0;i<first.length;i++) for (let j=i+1;j<first.length;j++) {
   const a=first[i], b=first[j]
@@ -16,7 +16,7 @@ for (let i=0;i<first.length;i++) for (let j=i+1;j<first.length;j++) {
 }
 for(let seed=0;seed<500;seed++) {
   const world=model.makeScenario(seed)
-  assert.equal(world.length,18,`seed ${seed} places every scenario object`)
+  assert.equal(world.length,21,`seed ${seed} places every scenario object`)
   assert(world.every(t=>t.x-t.w/2>=0&&t.x+t.w/2<=model.SIZE&&t.y-t.h/2>=0&&t.y+t.h/2<=model.SIZE),`seed ${seed} keeps objects in bounds`)
   assert(world.every(t=>Math.hypot(t.x-500,t.y-500)>=model.ROVER_RADIUS+72),`seed ${seed} keeps spawn clear`)
   for(let i=0;i<world.length;i++)for(let j=i+1;j<world.length;j++) {
@@ -40,6 +40,8 @@ assert.equal(model.visible({x:500,y:500,heading:0},blocked[1],200,.8,blocked),fa
 assert.equal(model.visible({x:500,y:500,heading:0},blocked[1],200,.8,[blocked[1]]),true,'unblocked target remains visible')
 assert.equal(model.hasLineOfSight(500,500,620,500,blocked),false,'shared line of sight detects intervening wall')
 assert.equal(model.thermalAt({x:500,y:500,heading:0},blocked).label,'COOL FLOOR','thermal sample excludes occluded heat')
+assert(model.makeScenario(123).some(t=>t.kind==='pet'),'scenario includes simulated pet markers')
+assert(model.makeScenario(123).some(t=>t.kind==='person'&&t.posture==='lying'),'scenario includes explicitly simulated lying people')
 assert.equal(model.thermalAt({x:500,y:500,heading:0},[fire]).label,'FIRE ZONE','thermal estimate derives from fire in the world')
 
 console.log('Simulation model checks passed.')

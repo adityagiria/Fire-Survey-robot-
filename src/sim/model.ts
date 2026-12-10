@@ -1,5 +1,6 @@
-export type Kind = 'fire' | 'wall' | 'person'
-export type Thing = { id: number; kind: Kind; x: number; y: number; w: number; h: number; severity?: number }
+export type Kind = 'fire' | 'wall' | 'person' | 'pet'
+export type Posture = 'standing' | 'lying'
+export type Thing = { id: number; kind: Kind; x: number; y: number; w: number; h: number; severity?: number; posture?: Posture }
 export type Pose = { x: number; y: number; heading: number }
 export type EventItem = { id: number; time: string; type: 'FIRE' | 'HUMAN' | 'RANGE' | 'SYSTEM'; text: string }
 export type MotorCommand = { throttle: number; steering: number; enabled: boolean }
@@ -14,16 +15,17 @@ export function makeScenario(seed = Date.now()): Thing[] {
   let state = (seed >>> 0) || 1
   const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296 }
   const things: Thing[] = []; let id = 1
-  for (const [kind, count, w, h] of [['wall', 10, 72, 58], ['fire', 5, 68, 68], ['person', 3, 38, 38]] as const) {
+  for (const [kind, count, w, h] of [['wall', 10, 72, 58], ['fire', 5, 68, 68], ['person', 4, 48, 46], ['pet', 2, 42, 30]] as const) {
     let placed = 0, attempts = 0
     while (placed < count && attempts++ < 1200) {
       const x = 55 + Math.floor(random() * 890), y = 55 + Math.floor(random() * 890)
       if (Math.hypot(x - 500, y - 500) < ROVER_RADIUS + 72) continue
-      const candidate: Thing = { id: id++, kind, x, y, w, h, severity: kind === 'fire' ? Math.round(35 + random() * 65) : undefined }
+      const posture=kind==='person'?(placed%2===0?'lying':'standing'):undefined
+      const candidate: Thing = { id: id++, kind, x, y, w:posture==='lying'?58:w, h:posture==='lying'?26:h, posture:kind==='person'?posture:undefined, severity: kind === 'fire' ? Math.round(35 + random() * 65) : undefined }
       if (things.every(t => separated(candidate, t, 12))) { things.push(candidate); placed++ }
     }
   }
-  const expected=18
+  const expected=21
   if(things.length!==expected) throw new Error(`Scenario generation exhausted placement attempts (${things.length}/${expected} objects placed for seed ${seed}).`)
   return things
 }
@@ -69,8 +71,8 @@ export function thermalAt(p: Pose, things: Thing[]): ThermalSample {
   for (const t of things) {
     const d = Math.hypot(t.x-p.x,t.y-p.y)
     if (d > 300 || !visible(p,t,300,0.95,things)) continue
-    const strength = (t.kind === 'fire' ? 0.96 : t.kind === 'person' ? 0.52 : 0.12) * (1-d/420)
-    if (strength > best.intensity) best={intensity:strength,label:t.kind==='fire'?'FIRE ZONE':t.kind==='person'?'WARM PRESENCE':'COOL FLOOR'}
+    const strength = (t.kind === 'fire' ? 0.96 : t.kind === 'person' ? 0.52 : t.kind === 'pet' ? 0.4 : 0.12) * (1-d/420)
+    if (strength > best.intensity) best={intensity:strength,label:t.kind==='fire'?'FIRE ZONE':t.kind==='person'?(t.posture==='lying'?'SIMULATED LYING PERSON':'WARM PRESENCE'):t.kind==='pet'?'WARM PET':'COOL FLOOR'}
   }
   return best
 }
