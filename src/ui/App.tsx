@@ -31,12 +31,12 @@ function App() {
   return <div className="app-shell">
 <main className="main">
 <header className="topbar">
-<div className="crumb">FIRE RECONNAISSANCE AND SURVEY ROVER <span>/</span><b>SIMULATION</b></div>
-<div className="top-right"><span className="live-pill"><i/>{estop?'STOPPED':running?'RUNNING':'PAUSED'}</span><span className="top-date">{minutes}:{secs}</span></div>
+<div className="crumb">FIRE SURVEY ROVER <span>/</span><b>SIMULATION</b></div>
+<div className="top-right"><span className={`live-pill ${estop?'is-stopped':running?'is-running':'is-paused'}`} aria-live="polite" aria-atomic="true"><i/>{estop?'STOPPED':running?'RUNNING':'PAUSED'}</span><span className="top-date">{minutes}:{secs}</span></div>
 </header>
 <div className="content">
 <div className="page-title">
-<h1>Fire Reconnaissance and Survey Rover</h1>
+<h1>Mission control</h1>
 <div className="title-actions">
 <button className="secondary-btn" onClick={()=>{releaseAll();setRunning(false);setMode('robot')}}>Robot control</button>
 <button className="secondary-btn" onClick={()=>reset(false)}>Reset</button>
@@ -59,7 +59,7 @@ function App() {
 <section className="lower-grid">
 <div className="panel telemetry-panel"><div className="panel-head compact"><h2>Telemetry</h2></div><div className="telemetry-grid"><Metric label="POSITION" value={`${(pose.x/100).toFixed(1)}, ${(pose.y/100).toFixed(1)} m`}/><Metric label="HEADING" value={`${Math.round(deg(pose.heading))}°`}/><Metric label="SPEED" value={`${active?(speed/100).toFixed(2):'0.00'} m/s`}/><Metric label="BATTERY" value={`${Math.round(battery)}%`}/></div></div>
 <div className="panel controls-panel"><div className="panel-head compact"><h2>Drive controls</h2><span className="key-hint">WASD / ARROWS</span></div><div className="speed-control"><label htmlFor="rover-speed">Speed <b>{(speed/100).toFixed(2)} m/s</b></label><input id="rover-speed" type="range" min="50" max="240" step="10" value={speed} onChange={e=>setSpeed(Number(e.target.value))} aria-label="Rover speed"/></div><div className="control-body"><div className="dpad"><button aria-label="Forward" className="dir up" onPointerDown={()=>hold('w')} onPointerUp={()=>release('w')} onPointerLeave={()=>release('w')} onPointerCancel={()=>release('w')}>▲</button><button aria-label="Rotate left" className="dir left" onPointerDown={()=>hold('a')} onPointerUp={()=>release('a')} onPointerLeave={()=>release('a')} onPointerCancel={()=>release('a')}>◀</button><button aria-label="Reverse" className="dir down" onPointerDown={()=>hold('s')} onPointerUp={()=>release('s')} onPointerLeave={()=>release('s')} onPointerCancel={()=>release('s')}>▼</button><button aria-label="Rotate right" className="dir right" onPointerDown={()=>hold('d')} onPointerUp={()=>release('d')} onPointerLeave={()=>release('d')} onPointerCancel={()=>release('d')}>▶</button></div><button className={`estop ${estop?'engaged':''}`} onClick={()=>{if(estop){releaseAll();estopRef.current=false;setEstop(false)}else emergency()}}><span>{estop?'RELEASE STOP':'EMERGENCY STOP'}</span><kbd>SPACE</kbd></button></div></div>
-<div className="panel alerts-panel"><div className="panel-head compact"><h2>Events</h2><button className="text-action" onClick={()=>setEvents([])}>Clear</button></div><div className="event-list">{events.slice(0,4).map(e=><div className="event" key={e.id}><div className="event-body"><b>{e.type==='FIRE'?'Fire':e.type==='HUMAN'?'Presence':e.type==='RANGE'?'Range':'System'}</b><span>{e.text}</span></div><time>{e.time}</time></div>)}{events.length===0&&<div className="empty-events">No recent events</div>}</div></div>
+<div className="panel alerts-panel"><div className="panel-head compact"><h2>Events</h2>{events.length>0&&<button className="text-action" onClick={()=>setEvents([])}>Clear</button>}</div><div className="event-list">{events.slice(0,4).map(e=><div className="event" key={e.id}><div className="event-body"><b>{e.type==='FIRE'?'Fire':e.type==='HUMAN'?'Presence':e.type==='RANGE'?'Range':'System'}</b><span>{e.text}</span></div><time>{e.time}</time></div>)}{events.length===0&&<div className="empty-events">No recent events</div>}</div></div>
 </section>
 </div>
 </main>
