@@ -12,6 +12,7 @@ export type ThermalSample = { intensity: number; label: string }
 export type UltrasonicSample = { angle: number; distance: number }
 export const SIZE = 1000
 export const ROVER_RADIUS = 22 * 0.7
+const COLLISION_HITBOX_SCALE = 0.8
 
 export function makeScenario(seed = Date.now()): Thing[] {
   let state = (seed >>> 0) || 1
@@ -39,10 +40,10 @@ function separated(a: Thing, b: Thing, gap: number) { return Math.abs(a.x-b.x) >
 export function collides(x: number, y: number, things: Thing[], radius = ROVER_RADIUS) {
   if (x - radius < 0 || y - radius < 0 || x + radius > SIZE || y + radius > SIZE) return true
   return things.some(t => {
-    if (t.kind === 'wall' && t.shape === 'circle') return Math.hypot(x-t.x,y-t.y) < radius+t.w/2
-    if (t.kind === 'wall') return circleRect(x,y,radius,t)
-    if (t.kind === 'person') return circleRect(x,y,radius,t,42,t.posture === 'lying' ? 84 : 18)
-    if (t.kind === 'pet') return circleRect(x,y,radius,t,t.petType === 'dog' ? 32 : 20,t.petType === 'dog' ? 45 : 39)
+    if (t.kind === 'wall' && t.shape === 'circle') return Math.hypot(x-t.x,y-t.y) < radius+t.w*COLLISION_HITBOX_SCALE/2
+    if (t.kind === 'wall') return circleRect(x,y,radius,t,t.w*COLLISION_HITBOX_SCALE,t.h*COLLISION_HITBOX_SCALE)
+    if (t.kind === 'person') return circleRect(x,y,radius,t,42*COLLISION_HITBOX_SCALE,(t.posture === 'lying' ? 84 : 18)*COLLISION_HITBOX_SCALE)
+    if (t.kind === 'pet') return circleRect(x,y,radius,t,(t.petType === 'dog' ? 32 : 20)*COLLISION_HITBOX_SCALE,(t.petType === 'dog' ? 45 : 39)*COLLISION_HITBOX_SCALE)
     return false
   })
 }
