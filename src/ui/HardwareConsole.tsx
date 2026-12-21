@@ -44,6 +44,11 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   estopRef.current = estop
   motionRef.current = motion
   const telemetryFresh = connected && receivedAt > 0 && clock - receivedAt < 2500
+  // Why the drive pad is locked, shown next to it so the operator knows what to do.
+  const lockReason = !connected ? 'Connect the robot first.'
+    : estop ? 'Driving is locked. Press the red RELEASE STOP button to enable the controls.'
+      : !telemetryFresh ? 'Waiting for fresh data from the robot. The pad unlocks when readings arrive.'
+        : ''
   const linkLabel = !connected ? 'DISCONNECTED' : telemetryFresh ? 'LIVE TELEMETRY' : 'WAITING FOR TELEMETRY'
 
   const sendStop = (enabled = false) => {
@@ -280,6 +285,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
         <div className="panel hardware-controls-panel">
           <div className="panel-head compact"><div><h2>Drive controls</h2><span className="panel-subtitle">Hold a direction to move</span></div><span className="hardware-lock">{telemetryFresh && !estop ? 'READY' : 'LOCKED'}</span></div>
+          {lockReason && <p className="hardware-lock-reason" role="status">{lockReason}</p>}
           {commandFormat === 'letters' ? <div className="power-control"><label>Speed <b>set by the sketch</b></label><small>Letter commands carry no speed. Hold a control to move; release stops (space).</small></div> : <div className="power-control"><label htmlFor="motor-power">Motor power <b>{power}%</b></label><input id="motor-power" type="range" min="15" max="70" step="5" value={power} onPointerUp={event => event.currentTarget.blur()} onChange={event => setPower(Number(event.target.value))} /></div>}
           <div className="hardware-controls-body">
             <div className="dpad hardware-dpad">
