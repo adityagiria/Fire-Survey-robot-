@@ -23,7 +23,7 @@ Choose **Serial port** instead to use Web Serial with `/dev/rfcomm0`, a USB cabl
 
 Whenever the IP Webcam camera is connected in Robot mode, the dashboard checks a snapshot from the phone about twice a second. When it sees black hair it shows a green light with **HUMAN DETECTED** under the camera, a green border on the feed and a green **HUMAN DETECTED** alert in the top bar.
 
-- This is a hard-coded check, not an AI model (`src/hardware/blackHair.ts`): it fires when 4–10% of the frame is very dark and colourless (more than 10% black, such as a dark room or a covered lens, does not count). Black hair triggers it, but so do black clothes, black objects and deep shadows; tune `MIN_FRACTION`, `MAX_FRACTION`, `DARK_MAX` and `GREY_SPREAD` there.
+- This is a hard-coded check, not an AI model (`src/hardware/blackHair.ts`): it fires when 3–10% of the frame is very dark and colourless (more than 10% black, such as a dark room or a covered lens, does not count). Black hair triggers it, but so do black clothes, black objects and deep shadows; tune `MIN_FRACTION`, `MAX_FRACTION`, `DARK_MAX` and `GREY_SPREAD` there.
 - The Bluetooth bridge must be running: IP Webcam sends no CORS headers, so the browser cannot read pixels from the stream itself. The bridge fetches `/shot.jpg` from the phone and relays it (`/snapshot?host=IP:PORT`, private network addresses only). Nothing leaves the computer.
 - Do not rely on it for safety.
 
