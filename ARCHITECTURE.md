@@ -10,7 +10,8 @@ React operations dashboard
   └─ Robot mode (src/ui/HardwareConsole.tsx)
        ├─ Arduino Bluetooth serial through Web Serial
        ├─ JSON line validation and commands (src/hardware/)
-       └─ Phone camera MJPEG stream over local HTTP
+       ├─ Phone camera over WebRTC, paired by QR code (src/hardware/phoneLink.ts, src/ui/PhoneCamera.tsx)
+       └─ Optional phone MJPEG stream URL over local HTTP
 ```
 
 Vite serves the client application. There is no backend or database. Simulation mode uses `Thing[]` as its environment source. Rover pose is maintained in a ref for frame updates and published to React for rendering; simulated sensors and overlays use this same pose and environment. Robot mode bypasses the simulated world and connects directly to browser-accessible devices. It is opt-in and is not connected until the operator chooses a serial port and camera address.
@@ -34,4 +35,4 @@ Fire and person detections use the same forward visibility predicate and range. 
 
 `src/hardware/protocol.ts` validates optional Arduino telemetry values and bounds motor output commands. `src/hardware/robotSerial.ts` uses Web Serial to read newline-delimited JSON and write left/right motor percentages. A Bluetooth SPP module should first be paired by the computer operating system and exposed as a serial port. The protocol and wiring assumptions are documented in [HARDWARE_CONTROL.md](HARDWARE_CONTROL.md).
 
-The phone camera panel displays an MJPEG stream URL entered by the operator. There is no human detection in Robot mode. The ultrasonic sweep is a local polar display, not a persistent map; a mapping system needs odometry and SLAM. The browser stop control sends a zero-output command, while a physical emergency stop and Arduino command watchdog must independently handle a lost browser or radio link. Never expose robot control endpoints to the public internet.
+The phone camera panel has two sources. **QR pairing** (default): the dashboard creates a random, unguessable session id (`fsr-` plus 12 characters), registers it with the public PeerJS broker, and shows a QR code for `<site>/?cam=<id>`. `src/main.tsx` renders `PhoneCamera` instead of the dashboard when `?cam=` holds a valid id. The phone calls the dashboard with its camera `MediaStream` and the dashboard answers receive-only; video then flows peer-to-peer over WebRTC and the broker sees only the ids and connection setup data. From a localhost or LAN dashboard the QR points at the deployed site (override with `VITE_PHONE_BASE`) because a phone cannot open `localhost`. **Stream URL**: the panel displays an MJPEG URL entered by the operator. There is no human detection in Robot mode. The ultrasonic sweep is a local polar display, not a persistent map; a mapping system needs odometry and SLAM. The browser stop control sends a zero-output command, while a physical emergency stop and Arduino command watchdog must independently handle a lost browser or radio link. Never expose robot control endpoints to the public internet.

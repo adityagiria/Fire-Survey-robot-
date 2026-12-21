@@ -3,7 +3,7 @@
 The dashboard has two separate operating modes:
 
 - **Simulation** keeps the seeded browser world and simulated sensors.
-- **Robot** connects to an Arduino serial link for drive commands and sensor telemetry, and can show a phone camera MJPEG stream over the local network.
+- **Robot** connects to an Arduino serial link for drive commands and sensor telemetry, and can show a phone camera (QR-paired or via an MJPEG stream URL).
 
 The browser does not connect directly to motor pins. Pair a Bluetooth serial module with the computer first, then select the Bluetooth serial port in a Web Serial browser such as Chrome or Edge. The Arduino and browser must use the same baud rate. The default panel setting is 9600 baud; change it if the sketch uses another rate. BLE-only modules need a Web Bluetooth adapter and are not supported by the serial panel yet.
 
@@ -31,11 +31,18 @@ The ultrasonic plot is a local polar sweep built from recent `(servoDeg, distanc
 
 ## Phone camera
 
-There is no ESP32-CAM. Use a phone as the camera: install an app that serves an MJPEG stream (for example IP Webcam on Android), put the phone and computer on the same Wi-Fi, start the stream, and paste the full video URL (such as `http://192.168.1.20:8080/video`) into the Stream URL field in Robot mode.
+There is no ESP32-CAM. The phone is the camera.
 
-- The panel only displays the stream. It does not run human detection.
-- The stream is plain `http://`. A browser blocks that from an `https://` page (mixed content), so the hosted Vercel site cannot show it. Run the dashboard locally with `npm run dev`, or serve the phone stream over https.
-- Web Serial for the Arduino works on both localhost and https.
+**QR pairing (recommended).** In Robot mode press **Pair phone with QR**, scan the code with the phone's camera app, tap **Start camera** on the page that opens, and allow camera access. The phone's video appears in the dashboard. Notes:
+
+- Video is sent peer-to-peer (WebRTC). The public PeerJS broker (`0.peerjs.com`) is used only to connect the two browsers; it never receives video. Both devices need internet access. The same Wi-Fi works best; across different networks the connection can fail because no TURN relay is configured.
+- The session id is random and unguessable, and only exists while pairing is active. Anyone who scans the QR code while pairing is active can send video to the dashboard, so stop pairing when done.
+- The phone page must be https to use the camera. When the dashboard runs on localhost, the QR points at the deployed site (`https://fire-survey-robot.vercel.app`); set `VITE_PHONE_BASE` to use a different deployment. The phone page therefore needs to be deployed with this code.
+- The panel only displays the video. It does not run human detection.
+
+**Stream URL (alternative).** Under "Use a stream URL instead", paste the URL of an MJPEG app such as IP Webcam on Android (`http://<phone-ip>:8080/video`) on the same Wi-Fi. This is plain `http://`, so a browser blocks it from an `https://` page (mixed content). Run the dashboard locally with `npm run dev` for this option.
+
+Web Serial for the Arduino works on both localhost and https.
 
 ## Safe bring-up
 

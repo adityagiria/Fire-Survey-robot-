@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import Peer from 'peerjs'
+import QRCode from 'qrcode'
 import { RobotSerialLink } from '../hardware/robotSerial'
+import { newSessionId, phonePageUrl } from '../hardware/phoneLink'
 import type { RobotTelemetry } from '../hardware/protocol'
 
 type Drive = 'forward' | 'reverse' | 'left' | 'right'
@@ -32,6 +35,13 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   const [cameraWatching, setCameraWatching] = useState(false)
   const [cameraLoaded, setCameraLoaded] = useState(false)
   const [cameraError, setCameraError] = useState('')
+  const [pairing, setPairing] = useState(false)
+  const [pairStatus, setPairStatus] = useState('')
+  const [pairQr, setPairQr] = useState('')
+  const [pairUrl, setPairUrl] = useState('')
+  const [phoneStream, setPhoneStream] = useState<MediaStream | null>(null)
+  const peerRef = useRef<Peer | null>(null)
+  const phoneVideo = useRef<HTMLVideoElement>(null)
 
   receivedAtRef.current = receivedAt
   estopRef.current = estop
@@ -188,6 +198,51 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     }
   }, [power])
 
+  const stopPairing = () => {
+    peerRef.current?.destroy()
+    peerRef.current = null
+    setPairing(false)
+    setPairQr('')
+    setPairUrl('')
+    setPairStatus('')
+    setPhoneStream(null)
+  }
+
+  const startPairing = () => {
+    stopPairing()
+    setCameraWatching(false)
+    setCameraLoaded(false)
+    setCameraError('')
+    const id = newSessionId()
+    const url = phonePageUrl(id)
+    setPairing(true)
+    setPairStatus('Connecting to the pairing service…')
+    const peer = new Peer(id)
+    peerRef.current = peer
+    peer.on('open', () => {
+      setPairUrl(url)
+      setPairStatus('Waiting for the phone to scan')
+      QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M' }).then(setPairQr, () => setPairStatus('Could not draw the QR code. Open the link below on the phone.'))
+    })
+    peer.on('call', call => {
+      call.answer()
+      call.on('stream', stream => { setPhoneStream(stream); setPairStatus('Phone connected') })
+      call.on('close', () => { setPhoneStream(null); setPairStatus('Phone disconnected. Scan again to reconnect.') })
+      call.on('error', () => { setPhoneStream(null); setPairStatus('Phone connection failed. Scan again.') })
+    })
+    peer.on('error', error => setPairStatus(`Pairing problem: ${error.message}`))
+    peer.on('disconnected', () => setPairStatus(value => value === 'Phone connected' ? value : 'Pairing service disconnected. Stop and pair again.'))
+  }
+
+  useEffect(() => {
+    if (phoneVideo.current) {
+      phoneVideo.current.srcObject = phoneStream
+      if (phoneStream) void phoneVideo.current.play().catch(() => undefined)
+    }
+  }, [phoneStream])
+
+  useEffect(() => () => { peerRef.current?.destroy() }, [])
+
   const rawCamera = cameraBase.trim()
   const streamUrl = rawCamera ? (/^https?:\/\//i.test(rawCamera) ? rawCamera : `http://${rawCamera}`) : ''
   const mixedContent = streamUrl.startsWith('http://') && window.location.protocol === 'https:'
@@ -199,7 +254,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     </header>
     <div className="hardware-content">
       <div className="hardware-title">
-        <div><span className="eyebrow">HARDWARE MODE</span><h1>Robot control</h1><p>Arduino drive and sensors · phone camera stream</p></div>
+        <div><span className="eyebrow">HARDWARE MODE</span><h1>Robot control</h1><p>Arduino drive and sensors · phone camera</p></div>
         <button className="secondary-btn" onClick={onSimulation}>Return to simulation</button>
       </div>
 
@@ -215,13 +270,23 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
       <section className="hardware-grid">
         <div className="panel hardware-camera-panel">
-          <div className="panel-head compact"><div><h2>Phone camera</h2><span className="panel-subtitle">Live view from a phone streaming over Wi-Fi</span></div><span className={`camera-state ${cameraWatching ? 'is-live' : ''}`}><i />{cameraWatching ? 'VIEWING' : 'NOT CONNECTED'}</span></div>
-          <div className="camera-config"><label htmlFor="camera-address">Stream URL</label><input id="camera-address" inputMode="url" placeholder="http://192.168.1.20:8080/video" value={cameraBase} onChange={event => { setCameraBase(event.target.value); setCameraLoaded(false); setCameraError('') }} /><button className="secondary-btn" onClick={() => { if (!cameraWatching && !rawCamera) { setCameraError('Enter the phone stream URL first.'); return } setCameraWatching(value => !value); setCameraLoaded(false); setCameraError('') }}>{cameraWatching ? 'Stop camera' : 'Connect camera'}</button></div>
-          <div className="hardware-feed">
-            {cameraWatching && streamUrl && !mixedContent && <img src={streamUrl} alt="Phone camera live stream" onLoad={() => setCameraLoaded(true)} onError={() => { setCameraLoaded(false); setCameraError('Stream unavailable. Check the URL, that the phone and computer share a network, and that the phone app is streaming.') }} />}
-            {!cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (cameraWatching ? 'MJPEG stream expected' : 'Start an MJPEG streaming app on the phone, then paste its video URL')}</small></div>}
+          <div className="panel-head compact"><div><h2>Phone camera</h2><span className="panel-subtitle">Scan the QR code with your phone to stream its camera here</span></div><span className={`camera-state ${phoneStream || cameraWatching ? 'is-live' : ''}`}><i />{phoneStream ? 'PHONE LIVE' : pairing ? 'PAIRING' : cameraWatching ? 'VIEWING' : 'NOT CONNECTED'}</span></div>
+          <div className="phone-pair-bar">
+            {pairing ? <button className="secondary-btn" onClick={stopPairing}>Stop pairing</button> : <button className="primary-btn" onClick={startPairing}>Pair phone with QR</button>}
+            <span className="phone-pair-status">{pairing ? pairStatus : 'Phone and computer need internet access; same Wi-Fi works best.'}</span>
           </div>
-          <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'This page is https, so the browser blocks an http:// phone stream. Run the dashboard locally with npm run dev, or use an https stream.' : 'Tip: the IP Webcam app (Android) serves MJPEG at http://<phone-ip>:8080/video'}</span></div>
+          <div className="hardware-feed">
+            {phoneStream && <video ref={phoneVideo} autoPlay playsInline muted aria-label="Phone camera live view" />}
+            {!phoneStream && pairing && pairQr && <div className="phone-qr"><img src={pairQr} alt="QR code that opens the phone camera page" /><small>Scan with your phone's camera app</small></div>}
+            {!phoneStream && !(pairing && pairQr) && cameraWatching && streamUrl && !mixedContent && <img src={streamUrl} alt="Phone camera live stream" onLoad={() => setCameraLoaded(true)} onError={() => { setCameraLoaded(false); setCameraError('Stream unavailable. Check the URL, that the phone and computer share a network, and that the phone app is streaming.') }} />}
+            {!phoneStream && !(pairing && pairQr) && !cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{pairing ? 'Preparing QR code' : cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (pairing ? pairStatus : cameraWatching ? 'MJPEG stream expected' : 'Press “Pair phone with QR” and scan it with your phone')}</small></div>}
+          </div>
+          {pairing && pairUrl && !phoneStream && <div className="detection-summary"><span className="phone-link">Or open: {pairUrl}</span></div>}
+          <details className="camera-advanced">
+            <summary>Use a stream URL instead</summary>
+            <div className="camera-config"><label htmlFor="camera-address">Stream URL</label><input id="camera-address" inputMode="url" placeholder="http://192.168.1.20:8080/video" value={cameraBase} onChange={event => { setCameraBase(event.target.value); setCameraLoaded(false); setCameraError('') }} /><button className="secondary-btn" onClick={() => { if (!cameraWatching && !rawCamera) { setCameraError('Enter the phone stream URL first.'); return } if (!cameraWatching) stopPairing(); setCameraWatching(value => !value); setCameraLoaded(false); setCameraError('') }}>{cameraWatching ? 'Stop camera' : 'Connect camera'}</button></div>
+            <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'This page is https, so the browser blocks an http:// phone stream. Run the dashboard locally with npm run dev, or use the QR option.' : 'For MJPEG apps such as IP Webcam (Android): http://<phone-ip>:8080/video'}</span></div>
+          </details>
         </div>
 
         <div className="panel hardware-map-panel">
