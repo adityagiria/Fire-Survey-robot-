@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RobotSerialLink, type RobotLink } from '../hardware/robotSerial'
 import { RobotBridgeLink } from '../hardware/robotBridge'
+import type { CommandFormat } from '../hardware/protocol'
 import { ipWebcamStreamUrl } from '../hardware/ipWebcam'
 import type { RobotTelemetry } from '../hardware/protocol'
 
@@ -17,6 +18,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   const [, setLink] = useState<RobotLink | null>(null)
   const linkRef = useRef<RobotLink | null>(null)
   const [transport, setTransport] = useState<'bridge' | 'serial'>('bridge')
+  const [commandFormat, setCommandFormat] = useState<CommandFormat>('letters')
   const [connected, setConnected] = useState(false)
   const [baudRate, setBaudRate] = useState(9600)
   const [serialStatus, setSerialStatus] = useState('No robot connected')
@@ -62,7 +64,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   const connect = async () => {
     setError('')
     setSerialStatus(transport === 'bridge' ? 'Connecting to the Bluetooth bridge…' : 'Choose the paired Bluetooth serial port…')
-    const nextLink: RobotLink = transport === 'bridge' ? new RobotBridgeLink() : new RobotSerialLink()
+    const nextLink: RobotLink = transport === 'bridge' ? new RobotBridgeLink(commandFormat) : new RobotSerialLink(commandFormat)
     try {
       await nextLink.connect(baudRate, handleTelemetry, () => {
         linkRef.current = null
@@ -224,6 +226,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
         <div className="connection-copy"><span className={`connection-indicator ${telemetryFresh ? 'is-live' : connected ? 'is-waiting' : ''}`} /><div><h2>Arduino Bluetooth serial</h2><p>{connected && telemetryFresh ? 'Connected · receiving live data from the robot' : serialStatus}</p></div></div>
         <div className="connection-actions">
           <label className="baud-select">Link <select value={transport} disabled={connected} onChange={event => setTransport(event.target.value as 'bridge' | 'serial')}><option value="bridge">Bluetooth bridge</option><option value="serial">Serial port</option></select></label>
+          <label className="baud-select">Commands <select value={commandFormat} disabled={connected} onChange={event => setCommandFormat(event.target.value as CommandFormat)}><option value="letters">Letters F B L R</option><option value="json">JSON (rover.ino)</option></select></label>
           {transport === 'serial' && <label className="baud-select">Baud <select value={baudRate} disabled={connected} onChange={event => setBaudRate(Number(event.target.value))}><option value={9600}>9600</option><option value={19200}>19200</option><option value={38400}>38400</option><option value={57600}>57600</option><option value={115200}>115200</option></select></label>}
           {connected ? <button className="secondary-btn" onClick={() => void disconnect()}>Disconnect</button> : <button className="primary-btn" onClick={() => void connect()}>Connect robot</button>}
         </div>
@@ -277,7 +280,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
         <div className="panel hardware-controls-panel">
           <div className="panel-head compact"><div><h2>Drive controls</h2><span className="panel-subtitle">Hold a direction to move</span></div><span className="hardware-lock">{telemetryFresh && !estop ? 'READY' : 'LOCKED'}</span></div>
-          <div className="power-control"><label htmlFor="motor-power">Motor power <b>{power}%</b></label><input id="motor-power" type="range" min="15" max="70" step="5" value={power} onPointerUp={event => event.currentTarget.blur()} onChange={event => setPower(Number(event.target.value))} /></div>
+          {commandFormat === 'letters' ? <div className="power-control"><label>Speed <b>set by the sketch</b></label><small>Letter commands carry no speed. Hold a control to move; release stops (space).</small></div> : <div className="power-control"><label htmlFor="motor-power">Motor power <b>{power}%</b></label><input id="motor-power" type="range" min="15" max="70" step="5" value={power} onPointerUp={event => event.currentTarget.blur()} onChange={event => setPower(Number(event.target.value))} /></div>}
           <div className="hardware-controls-body">
             <div className="dpad hardware-dpad">
               <button aria-label="Drive forward" className="dir up" disabled={!telemetryFresh || estop} onPointerDown={() => setDrive('forward')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▲</button>

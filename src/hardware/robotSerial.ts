@@ -1,4 +1,4 @@
-import { makeDriveCommand, parseDeviceLine, type RobotTelemetry } from './protocol'
+import { encodeDrive, parseDeviceLine, type CommandFormat, type RobotTelemetry } from './protocol'
 
 /** What the dashboard needs from a robot link, whether it is Web Serial or the Bluetooth bridge. */
 export interface RobotLink {
@@ -32,6 +32,8 @@ export class RobotSerialLink implements RobotLink {
   private sequence = 0
   private closing = false
 
+  constructor(private readonly format: CommandFormat = 'json') {}
+
   get connected() {
     return this.port !== null
   }
@@ -54,7 +56,7 @@ export class RobotSerialLink implements RobotLink {
 
   sendDrive(leftPct: number, rightPct: number, enabled = true) {
     if (!this.writer) return Promise.reject(new Error('Robot serial link is closed.'))
-    const line = `${JSON.stringify(makeDriveCommand(leftPct, rightPct, enabled, ++this.sequence))}\n`
+    const line = encodeDrive(this.format, leftPct, rightPct, enabled, ++this.sequence)
     const writer = this.writer
     const write = this.writeQueue.then(() => writer.write(new TextEncoder().encode(line)))
     this.writeQueue = write.catch(() => undefined)

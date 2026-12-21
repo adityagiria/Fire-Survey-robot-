@@ -66,6 +66,31 @@ export function parseDeviceLine(line: string): RobotTelemetry | null {
   return parseTelemetryLine(line) ?? parseLegacySweepLine(line)
 }
 
+/**
+ * How drive commands are written to the robot:
+ *  - `letters`: one character per command for simple sketches: F forward, B backward, L left, R right,
+ *    and a space to stop. No newline is sent.
+ *  - `json`: one JSON object per line (see HARDWARE_CONTROL.md), used by firmware/rover/rover.ino.
+ */
+export type CommandFormat = 'letters' | 'json'
+
+export const LETTER_FORWARD = 'F'
+export const LETTER_BACKWARD = 'B'
+export const LETTER_LEFT = 'L'
+export const LETTER_RIGHT = 'R'
+export const LETTER_STOP = ' '
+
+export function encodeDrive(format: CommandFormat, leftPct: number, rightPct: number, enabled: boolean, seq: number): string {
+  if (format === 'json') return `${JSON.stringify(makeDriveCommand(leftPct, rightPct, enabled, seq))}\n`
+  const left = enabled ? Math.round(leftPct) : 0
+  const right = enabled ? Math.round(rightPct) : 0
+  if (left > 0 && right > 0) return LETTER_FORWARD
+  if (left < 0 && right < 0) return LETTER_BACKWARD
+  if (left < 0 && right > 0) return LETTER_LEFT
+  if (left > 0 && right < 0) return LETTER_RIGHT
+  return LETTER_STOP
+}
+
 export function makeDriveCommand(leftPct: number, rightPct: number, enabled: boolean, seq: number): DriveCommand {
   const bounded = (value: number) => Math.max(-100, Math.min(100, Math.round(value)))
   return {

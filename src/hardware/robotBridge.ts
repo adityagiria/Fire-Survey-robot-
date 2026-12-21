@@ -1,4 +1,4 @@
-import { makeDriveCommand, parseDeviceLine, type RobotTelemetry } from './protocol'
+import { encodeDrive, parseDeviceLine, type CommandFormat, type RobotTelemetry } from './protocol'
 import type { RobotLink } from './robotSerial'
 
 export const BRIDGE_URL = 'http://127.0.0.1:8765'
@@ -12,6 +12,8 @@ export class RobotBridgeLink implements RobotLink {
   private events: EventSource | null = null
   private sequence = 0
   private closing = false
+
+  constructor(private readonly format: CommandFormat = 'json') {}
 
   get connected() {
     return this.events !== null
@@ -52,7 +54,7 @@ export class RobotBridgeLink implements RobotLink {
 
   async sendDrive(leftPct: number, rightPct: number, enabled = true) {
     if (!this.events) throw new Error('Robot bridge link is closed.')
-    const line = `${JSON.stringify(makeDriveCommand(leftPct, rightPct, enabled, ++this.sequence))}\n`
+    const line = encodeDrive(this.format, leftPct, rightPct, enabled, ++this.sequence)
     const response = await fetch(`${BRIDGE_URL}/write`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: line })
     if (!response.ok) throw new Error(`Bridge write failed (${response.status}).`)
   }

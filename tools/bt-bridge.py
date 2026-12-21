@@ -7,7 +7,8 @@ dashboard over HTTP on 127.0.0.1:
   GET  /status   -> {"device": true|false, "mac": "..."}
   GET  /events   -> Server-Sent Events: each line from the robot is one message; `status` events report
                     connected / disconnected
-  POST /write    -> body (text, newline terminated, max 512 bytes) is written to the robot
+  POST /write    -> body is written to the robot: a newline-terminated line (max 512 bytes) or a single
+                    printable character (letter commands: F B L R, space = stop)
 
 Only the dashboard's own origins may call it (localhost, 127.0.0.1, the Vercel site), so other web pages
 cannot drive the robot. Python standard library only.
@@ -20,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ALLOWED_ORIGIN = re.compile(r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|https://fire-survey-robot\.vercel\.app)$")
 MAX_WRITE = 512
+DRIVE_CHARS = (b"F", b"B", b"L", b"R")
 
 
 def find_mac():
@@ -35,8 +37,11 @@ def find_mac():
 
 
 class Device:
-    def __init__(self, mac, channel):
+    def __init__(self, mac, channel, stop_char=b" ", deadman_ms=600):
         self.mac, self.channel = mac, channel
+        self.stop_char, self.deadman = stop_char, deadman_ms / 1000.0
+        self.moving = False        # last thing written was a drive letter
+        self.last_write_at = 0.0
         self.sock = None
         self.lock = threading.Lock()
         self.subscribers = set()
@@ -59,6 +64,25 @@ class Device:
             if not self.sock:
                 raise OSError("robot not connected")
             self.sock.sendall(data)
+
+    def send(self, data):
+        """Write to the robot and remember whether it was told to move (for the dead-man timer)."""
+        self.write(data)
+        self.last_write_at = time.monotonic()
+        self.moving = data in DRIVE_CHARS
+
+    def deadman_loop(self):
+        """Letter-command sketches have no timeout of their own and keep moving until told to stop. If the
+        dashboard stops refreshing a drive letter (tab closed, laptop asleep, link dropped), stop the robot."""
+        while self.deadman > 0:
+            time.sleep(0.05)
+            if self.moving and time.monotonic() - self.last_write_at > self.deadman:
+                self.moving = False
+                try:
+                    self.write(self.stop_char)
+                    print("[bridge] dead-man timer: no command refresh, sent stop", flush=True)
+                except OSError:
+                    pass
 
     def run(self):
         while True:
@@ -129,6 +153,10 @@ def make_handler(device):
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if code >= 400:
+                # A refused request may leave an unread body behind; do not reuse the connection.
+                self.send_header("Connection", "close")
+                self.close_connection = True
             self.end_headers()
             self.wfile.write(body)
 
@@ -184,10 +212,13 @@ def make_handler(device):
             if length <= 0 or length > MAX_WRITE:
                 return self.reply(413 if length > MAX_WRITE else 400, b"bad length")
             data = self.rfile.read(length)
-            if not data.endswith(b"\n"):
-                return self.reply(400, b"line must end with newline")
+            # A newline-terminated line (JSON protocol) or a single printable character (letter commands such
+            # as F B L R and space = stop). Anything else is refused.
+            single = len(data) == 1 and 32 <= data[0] < 127
+            if not single and not data.endswith(b"\n"):
+                return self.reply(400, b"expected a line ending in newline or a single printable character")
             try:
-                device.write(data)
+                device.send(data)
             except OSError:
                 return self.reply(503, b"robot not connected")
             self.reply(204)
@@ -200,15 +231,21 @@ def main():
     ap.add_argument("--mac", help="Bluetooth address of the HC-05 (default: first paired HC-0x device)")
     ap.add_argument("--channel", type=int, default=1, help="RFCOMM channel (HC-05 uses 1)")
     ap.add_argument("--port", type=int, default=8765, help="local HTTP port")
+    ap.add_argument("--stop-char", default=" ", help="character that stops the robot (default: a space)")
+    ap.add_argument("--deadman-ms", type=int, default=600,
+                    help="send the stop character if a drive letter (F/B/L/R) is not refreshed within this time; 0 disables")
     args = ap.parse_args()
     mac = args.mac or find_mac()
     if not mac:
         sys.exit("No HC-05 found. Pair it first, or pass --mac AA:BB:CC:DD:EE:FF")
-    device = Device(mac, args.channel)
+    if len(args.stop_char) != 1:
+        sys.exit("--stop-char must be a single character")
+    device = Device(mac, args.channel, args.stop_char.encode(), args.deadman_ms)
     threading.Thread(target=device.run, daemon=True).start()
+    threading.Thread(target=device.deadman_loop, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(device))
     server.daemon_threads = True
-    print(f"[bridge] {mac} ch{args.channel} -> http://127.0.0.1:{args.port}  (Ctrl+C to stop)", flush=True)
+    print(f"[bridge] {mac} ch{args.channel} -> http://127.0.0.1:{args.port}  (Ctrl+C to stop; dead-man {args.deadman_ms} ms, stop char {args.stop_char!r})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

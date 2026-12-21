@@ -94,4 +94,16 @@ for (const bad of ['Angle: A5 | Distance: 6 cm', 'Angle: 200 | Distance: 6 cm', 
 assert.deepEqual(proto.parseDeviceLine('Angle: 45 | Distance: 99999 cm'), { type: 'telemetry', servoDeg: -45, distanceCm: undefined }, 'out-of-range distance is dropped, angle kept')
 assert.equal(proto.parseDeviceLine('{"type":"telemetry","temperatureC":31.4}').temperatureC, 31.4, 'JSON telemetry still parses')
 
+const enc = (f, l, r, e = true) => proto.encodeDrive(f, l, r, e, 7)
+assert.equal(enc('letters', 35, 35), 'F', 'letters: forward')
+assert.equal(enc('letters', -35, -35), 'B', 'letters: backward')
+assert.equal(enc('letters', -35, 35), 'L', 'letters: left')
+assert.equal(enc('letters', 35, -35), 'R', 'letters: right')
+assert.equal(enc('letters', 0, 0), ' ', 'letters: zero is the space stop character')
+assert.equal(enc('letters', 70, 70, false), ' ', 'letters: disabled always stops, whatever the speeds')
+assert.equal(enc('letters', 35, 0), ' ', 'letters: ambiguous one-sided motion stops')
+assert(!enc('letters', 35, 35).includes('\n'), 'letters: no newline is appended')
+assert.deepEqual(JSON.parse(enc('json', 35, -35)), { type: 'command', leftPct: 35, rightPct: -35, enabled: true, seq: 7 }, 'json: command object')
+assert(enc('json', 0, 0, false).endsWith('\n') && JSON.parse(enc('json', 90, 90, false)).leftPct === 0, 'json: newline terminated, disabled zeroes outputs')
+
 console.log('Simulation model checks passed.')

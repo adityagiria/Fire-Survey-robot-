@@ -19,9 +19,20 @@ The bridge listens only on `127.0.0.1:8765` and answers only the dashboard's own
 
 Choose **Serial port** instead to use Web Serial with `/dev/rfcomm0`, a USB cable (`/dev/ttyACM0`) or Windows/macOS COM ports.
 
-## Rover firmware (makes the drive controls work)
+## Drive commands: Letters or JSON
 
-The dashboard sends drive commands as JSON lines (see the protocol below). The simple sweep sketch only prints readings, so it ignores them. `firmware/rover/rover.ino` is a sketch that understands the commands, drives an L298N-style motor driver and keeps sending the ultrasonic sweep.
+The dashboard's **Commands** selector chooses what it writes to the Arduino when you use the drive pad, `W` `A` `S` `D` or the arrow keys:
+
+- **Letters F B L R** (default): one character per command, as used by simple Bluetooth-car sketches. `F` forward, `B` backward, `L` left, `R` right, and a **space** to stop. No newline is sent and there is no speed value (the sketch decides the speed, so the power slider is hidden). While a control is held the letter is repeated every 180 ms; releasing the control, the window losing focus, `Space`/Emergency stop and Disconnect all send the space.
+- **JSON (rover.ino)**: the JSON line protocol below, for `firmware/rover/rover.ino`.
+
+Letter sketches usually keep moving until they receive the stop character and have no timeout of their own. So the bridge has a **dead-man timer**: if it sent a drive letter and nothing refreshes it within 600 ms (browser tab closed or crashed, computer asleep, link dropped), it sends the stop character itself. Tune it with `--deadman-ms` (0 disables it) and change the stop character with `--stop-char` if your sketch stops on something other than a space. This does not replace a physical emergency stop. Letters are only valid on the **Bluetooth bridge** link and on **Serial port**; the bridge accepts only single printable characters or newline-terminated lines, and only from the dashboard's own origins.
+
+**Try the letters with the wheels lifted first.**
+
+## Rover firmware (optional, JSON commands)
+
+If your sketch already moves on the letters above you do not need this. Use it when you want speed control, a firmware watchdog and the obstacle stop. A sketch that only prints readings ignores drive commands entirely. `firmware/rover/rover.ino` is a sketch that understands the commands, drives an L298N-style motor driver and keeps sending the ultrasonic sweep.
 
 **Uploading it replaces whatever sketch is on the Arduino. Save your existing sketch first** (it cannot be read back from the board).
 
