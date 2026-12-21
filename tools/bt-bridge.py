@@ -40,6 +40,7 @@ class Device:
     def __init__(self, mac, channel, stop_char=b" ", deadman_ms=600):
         self.mac, self.channel = mac, channel
         self.stop_char, self.deadman = stop_char, deadman_ms / 1000.0
+        self.log_writes = False
         self.moving = False        # last thing written was a drive letter
         self.last_write_at = 0.0
         self.sock = None
@@ -68,6 +69,8 @@ class Device:
     def send(self, data):
         """Write to the robot and remember whether it was told to move (for the dead-man timer)."""
         self.write(data)
+        if self.log_writes:
+            print(f"[bridge] -> robot {data!r}", flush=True)
         self.last_write_at = time.monotonic()
         self.moving = data in DRIVE_CHARS
 
@@ -231,6 +234,7 @@ def main():
     ap.add_argument("--mac", help="Bluetooth address of the HC-05 (default: first paired HC-0x device)")
     ap.add_argument("--channel", type=int, default=1, help="RFCOMM channel (HC-05 uses 1)")
     ap.add_argument("--port", type=int, default=8765, help="local HTTP port")
+    ap.add_argument("--log-writes", action="store_true", help="print every command sent to the robot")
     ap.add_argument("--stop-char", default=" ", help="character that stops the robot (default: a space)")
     ap.add_argument("--deadman-ms", type=int, default=600,
                     help="send the stop character if a drive letter (F/B/L/R) is not refreshed within this time; 0 disables")
@@ -241,6 +245,7 @@ def main():
     if len(args.stop_char) != 1:
         sys.exit("--stop-char must be a single character")
     device = Device(mac, args.channel, args.stop_char.encode(), args.deadman_ms)
+    device.log_writes = args.log_writes
     threading.Thread(target=device.run, daemon=True).start()
     threading.Thread(target=device.deadman_loop, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(device))
