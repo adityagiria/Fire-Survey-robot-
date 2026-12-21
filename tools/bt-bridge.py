@@ -7,6 +7,9 @@ dashboard over HTTP on 127.0.0.1:
   GET  /status   -> {"device": true|false, "mac": "..."}
   GET  /events   -> Server-Sent Events: each line from the robot is one message; `status` events report
                     connected / disconnected
+  GET  /snapshot?host=192.168.1.20:8080
+                 -> one JPEG from IP Webcam's /shot.jpg, relayed with CORS headers so the dashboard can run
+                    person detection on it (IP Webcam sends no CORS headers). Private-network hosts only.
   POST /write    -> body is written to the robot: a newline-terminated line (max 512 bytes) or a single
                     printable character (letter commands: F B L R, space = stop)
 
@@ -16,11 +19,29 @@ cannot drive the robot. Python standard library only.
 Usage:  python3 tools/bt-bridge.py [--mac 20:26:01:00:FE:F6] [--channel 1] [--port 8765]
 Without --mac it uses the first paired device named HC-05 (from `bluetoothctl devices`).
 """
-import argparse, json, queue, re, socket, subprocess, sys, threading, time
+import argparse, ipaddress, json, queue, re, socket, subprocess, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ALLOWED_ORIGIN = re.compile(r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|https://fire-survey-robot\.vercel\.app)$")
 MAX_WRITE = 512
+MAX_SNAPSHOT = 5 * 1024 * 1024
+
+
+def snapshot_url(query):
+    """Build the IP Webcam snapshot URL from ?host=IP:PORT, allowing only private IPv4 addresses."""
+    from urllib.parse import parse_qs
+    host = (parse_qs(query).get("host") or [""])[0].strip()
+    m = re.fullmatch(r"(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?", host)
+    if not m:
+        return None
+    try:
+        ip = ipaddress.IPv4Address(m.group(1))
+    except ValueError:
+        return None
+    port = int(m.group(2) or 8080)
+    if not (ip.is_private and not ip.is_loopback) or not 0 < port < 65536:
+        return None
+    return f"http://{ip}:{port}/shot.jpg"
 DRIVE_CHARS = (b"F", b"B", b"L", b"R")
 
 
@@ -174,6 +195,8 @@ def make_handler(device):
                 return self.reply(200, body, "application/json")
             if self.path == "/events":
                 return self.events()
+            if self.path.startswith("/snapshot?"):
+                return self.snapshot(self.path.split("?", 1)[1])
             self.reply(404, b"not found")
 
         def events(self):
@@ -205,6 +228,20 @@ def make_handler(device):
             finally:
                 with device.sub_lock:
                     device.subscribers.discard(q)
+
+        def snapshot(self, query):
+            url = snapshot_url(query)
+            if not url:
+                return self.reply(400, b"host must be a private IPv4 address such as 192.168.1.20:8080")
+            try:
+                with urllib.request.urlopen(url, timeout=4) as r:
+                    ctype = r.headers.get("Content-Type", "")
+                    data = r.read(MAX_SNAPSHOT + 1)
+            except (OSError, ValueError):
+                return self.reply(502, b"camera unreachable")
+            if len(data) > MAX_SNAPSHOT or not ctype.startswith("image/"):
+                return self.reply(502, b"camera did not return an image")
+            self.reply(200, data, ctype)
 
         def do_POST(self):
             if self.path != "/write":

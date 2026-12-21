@@ -41,4 +41,7 @@ time.sleep(0.8); check("and only once", dev.sent.count(b" "), 1)
 dev.sent.clear(); post(b"L"); post(b" "); time.sleep(0.8); check("explicit stop cancels dead-man (no extra space)", dev.sent, [b"L", b" "])
 dev.sent.clear(); post(b'{"type":"command","leftPct":9,"rightPct":9,"enabled":true,"seq":1}\n'); time.sleep(0.8); check("JSON commands are left to the firmware watchdog", len(dev.sent), 1)
 dev.up = False; check("robot not connected -> 503", post(b"F"), 503)
+for q, want in [("host=192.168.1.121:8080", "http://192.168.1.121:8080/shot.jpg"), ("host=10.0.0.5", "http://10.0.0.5:8080/shot.jpg"),
+                ("host=127.0.0.1:8765", None), ("host=8.8.8.8:80", None), ("host=example.com", None), ("host=192.168.1.1/../x", None), ("", None)]:
+    check(f"snapshot relay host rule {q!r}", b.snapshot_url(q), want)
 srv.shutdown(); print("ALL BRIDGE TESTS PASSED" if not fails else f"{fails} FAILED"); sys.exit(1 if fails else 0)
