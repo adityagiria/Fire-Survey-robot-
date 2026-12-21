@@ -47,12 +47,18 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   estopRef.current = estop
   motionRef.current = motion
   const telemetryFresh = connected && receivedAt > 0 && clock - receivedAt < 2500
+  // Letter commands over the bridge do not need robot readings: the bridge's dead-man timer stops the robot
+  // if commands stop arriving, so an open link is enough to drive.
+  const readingsOptional = transport === 'bridge' && commandFormat === 'letters'
+  const readingsOptionalRef = useRef(readingsOptional)
+  readingsOptionalRef.current = readingsOptional
+  const driveReady = connected && (telemetryFresh || readingsOptional)
   // Why the drive pad is locked, shown next to it so the operator knows what to do.
   const lockReason = !connected ? 'Connect the robot first.'
     : estop ? 'Driving is locked. Press the red RELEASE STOP button to enable the controls.'
-      : !telemetryFresh ? 'Waiting for fresh data from the robot. The pad unlocks when readings arrive.'
+      : !driveReady ? 'Waiting for fresh data from the robot. The pad unlocks when readings arrive.'
         : ''
-  const linkLabel = !connected ? 'DISCONNECTED' : telemetryFresh ? 'LIVE TELEMETRY' : 'WAITING FOR TELEMETRY'
+  const linkLabel = !connected ? 'DISCONNECTED' : telemetryFresh ? 'LIVE TELEMETRY' : readingsOptional ? 'CONNECTED · NO READINGS' : 'WAITING FOR TELEMETRY'
 
   const sendStop = (enabled = false) => {
     motionRef.current = emptyMotion
@@ -113,7 +119,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
       return
     }
     const now = Date.now()
-    if (!linkRef.current || !receivedAtRef.current || now - receivedAtRef.current >= 2500 || estopRef.current) {
+    if (!linkRef.current || (!readingsOptionalRef.current && (!receivedAtRef.current || now - receivedAtRef.current >= 2500)) || estopRef.current) {
       setError('Drive is locked. Connect the Arduino, wait for fresh telemetry, and release the software stop.')
       return
     }
@@ -146,7 +152,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
       setClock(Date.now())
       const current = motionRef.current
       if (current.left === 0 && current.right === 0) return
-      const fresh = receivedAtRef.current > 0 && Date.now() - receivedAtRef.current < 2500
+      const fresh = readingsOptionalRef.current || (receivedAtRef.current > 0 && Date.now() - receivedAtRef.current < 2500)
       if (!fresh || estopRef.current || !linkRef.current) {
         motionRef.current = emptyMotion
         setMotion(emptyMotion)
@@ -184,7 +190,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
       const direction = commands[key]
       if (!direction) return
       event.preventDefault()
-      const fresh = receivedAtRef.current > 0 && Date.now() - receivedAtRef.current < 2500
+      const fresh = readingsOptionalRef.current || (receivedAtRef.current > 0 && Date.now() - receivedAtRef.current < 2500)
       if (event.repeat || !fresh || estopRef.current || !linkRef.current) return
       const amount = power
       const next = direction === 'forward' ? { left: amount, right: amount }
@@ -321,15 +327,15 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
         </div>
 
         <div className="panel hardware-controls-panel">
-          <div className="panel-head compact"><div><h2>Drive controls</h2><span className="panel-subtitle">Hold a direction to move</span></div><span className="hardware-lock">{telemetryFresh && !estop ? 'READY' : 'LOCKED'}</span></div>
+          <div className="panel-head compact"><div><h2>Drive controls</h2><span className="panel-subtitle">Hold a direction to move</span></div><span className="hardware-lock">{driveReady && !estop ? 'READY' : 'LOCKED'}</span></div>
           {lockReason && <p className="hardware-lock-reason" role="status">{lockReason}</p>}
           {commandFormat === 'letters' ? <div className="power-control"><label>Speed <b>set by the sketch</b></label><small>Letter commands carry no speed. Hold a control to move; release stops (space).</small></div> : <div className="power-control"><label htmlFor="motor-power">Motor power <b>{power}%</b></label><input id="motor-power" type="range" min="15" max="70" step="5" value={power} onPointerUp={event => event.currentTarget.blur()} onChange={event => setPower(Number(event.target.value))} /></div>}
           <div className="hardware-controls-body">
             <div className="dpad hardware-dpad">
-              <button aria-label="Drive forward" className="dir up" disabled={!telemetryFresh || estop} onPointerDown={() => setDrive('forward')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▲</button>
-              <button aria-label="Turn left" className="dir left" disabled={!telemetryFresh || estop} onPointerDown={() => setDrive('left')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>◀</button>
-              <button aria-label="Drive reverse" className="dir down" disabled={!telemetryFresh || estop} onPointerDown={() => setDrive('reverse')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▼</button>
-              <button aria-label="Turn right" className="dir right" disabled={!telemetryFresh || estop} onPointerDown={() => setDrive('right')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▶</button>
+              <button aria-label="Drive forward" className="dir up" disabled={!driveReady || estop} onPointerDown={() => setDrive('forward')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▲</button>
+              <button aria-label="Turn left" className="dir left" disabled={!driveReady || estop} onPointerDown={() => setDrive('left')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>◀</button>
+              <button aria-label="Drive reverse" className="dir down" disabled={!driveReady || estop} onPointerDown={() => setDrive('reverse')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▼</button>
+              <button aria-label="Turn right" className="dir right" disabled={!driveReady || estop} onPointerDown={() => setDrive('right')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▶</button>
             </div>
             <div className="hardware-stop-wrap"><button className={`estop hardware-estop ${estop ? 'engaged' : ''}`} onClick={estop ? releaseStop : engageStop}><span>{estop ? 'RELEASE STOP' : 'EMERGENCY STOP'}</span></button><small>{estop ? 'Software stop is engaged' : 'Press Space or click to stop'}</small></div>
           </div>
