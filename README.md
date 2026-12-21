@@ -13,6 +13,7 @@ A browser based digital twin for the Fire Reconnaissance and Survey Rover commun
 - Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.
 - Simulated rover position, heading, commanded speed/motor state, and battery estimate.
 - Orbitable 3D arena with mouse/touch drag and wheel zoom, plus a responsive operations console.
+- Separate simulation and robot-control modes. Robot mode connects to a paired Bluetooth serial port through Web Serial, shows Arduino temperature/IR/ultrasonic telemetry, sends bounded motor commands, and can show a live MJPEG stream from a phone camera app.
 
 ## Requirements and setup
 
@@ -25,6 +26,8 @@ npm run dev
 ```
 
 Open the local URL printed by Vite. To make a production build, run `npm run build`; to serve that build locally, run `npm run preview`.
+
+Robot mode requires Chrome or Edge with Web Serial on localhost or HTTPS. Pair the Bluetooth serial module with the computer first, then select its serial port in the dashboard. For video, run an MJPEG streaming app on a phone (for example IP Webcam on Android) on the same Wi-Fi and paste its stream URL; because the stream is plain `http://`, use the local `npm run dev` build rather than an https deployment. See [HARDWARE_CONTROL.md](HARDWARE_CONTROL.md) for the JSON line protocol, camera setup, and bring-up notes. The dashboard integration is implemented, but no physical robot has been connected or tested yet.
 
 ## Controls
 
@@ -56,7 +59,7 @@ Human markers are not an AI model. YOLO detection and posture/fall analysis disc
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the simulation loop, data flow, module boundaries, and future adapter interfaces. The initial application has no backend or hardware mode. See [TECH_STACK.md](TECH_STACK.md) for the packages and versions recorded for this repository.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the simulation loop, data flow, and hardware adapters. The application has no backend; robot mode connects directly from the browser to a local serial port and a phone camera stream. See [TECH_STACK.md](TECH_STACK.md) for the packages and versions recorded for this repository.
 
 ## Limitations and hardware integration
 
