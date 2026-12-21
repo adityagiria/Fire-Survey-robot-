@@ -3,7 +3,7 @@
 The dashboard has two separate operating modes:
 
 - **Simulation** keeps the seeded browser world and simulated sensors.
-- **Robot** connects to an Arduino serial link for drive commands and sensor telemetry, and can show a phone camera MJPEG stream over the local network.
+- **Robot** connects to an Arduino serial link for drive commands and sensor telemetry, and can show the IP Webcam phone camera stream over the local network.
 
 The browser does not connect directly to motor pins. Pair a Bluetooth serial module with the computer first, then select the Bluetooth serial port in a Web Serial browser such as Chrome or Edge. The Arduino and browser must use the same baud rate. The default panel setting is 9600 baud; change it if the sketch uses another rate. BLE-only modules need a Web Bluetooth adapter and are not supported by the serial panel yet.
 
@@ -29,12 +29,22 @@ All fields except `type` are optional. `temperatureC` is the temperature sensor 
 
 The ultrasonic plot is a local polar sweep built from recent `(servoDeg, distanceCm)` samples. It is not a world map or SLAM: stable robot pose/odometry and a mapping algorithm would be needed to place scans in a persistent map.
 
-## Phone camera
+## Phone camera (IP Webcam)
 
-There is no ESP32-CAM. Use a phone as the camera: install an app that serves an MJPEG stream (for example IP Webcam on Android), put the phone and computer on the same Wi-Fi, start the stream, and paste the full video URL (such as `http://192.168.1.20:8080/video`) into the Stream URL field in Robot mode.
+The camera is an Android phone running the **IP Webcam** app.
 
+1. Connect the phone and the computer to the same Wi-Fi network.
+2. Open IP Webcam on the phone and press **Start server**. The app shows an address such as `http://192.168.1.20:8080`.
+3. Start the dashboard locally (`npm run dev`) and open `http://localhost:5173`, then go to Robot mode.
+4. Type the address (`192.168.1.20:8080` is enough) into **Phone address** and press **Connect camera**. The dashboard uses IP Webcam's MJPEG endpoint, `/video`, and remembers the address for next time.
+
+Notes:
+
+- Leave IP Webcam's login/password off. Browsers refuse stream URLs that embed credentials.
+- If `/video` does not work in your app version, enter the full URL of the stream, for example `http://192.168.1.20:8080/videofeed`.
+- The stream is plain `http://`. A browser blocks it from an `https://` page (mixed content), so the Vercel deployment cannot show it. Open the dashboard from `http://localhost`.
+- Anyone on the same Wi-Fi can open the IP Webcam stream. Use a trusted network.
 - The panel only displays the stream. It does not run human detection.
-- The stream is plain `http://`. A browser blocks that from an `https://` page (mixed content), so the hosted Vercel site cannot show it. Run the dashboard locally with `npm run dev`, or serve the phone stream over https.
 - Web Serial for the Arduino works on both localhost and https.
 
 ## Safe bring-up

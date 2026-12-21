@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { RobotSerialLink } from '../hardware/robotSerial'
+import { ipWebcamStreamUrl } from '../hardware/ipWebcam'
 import type { RobotTelemetry } from '../hardware/protocol'
 
 type Drive = 'forward' | 'reverse' | 'left' | 'right'
 type ScanPoint = { angle: number; distance: number; id: number }
 
 const emptyMotion = { left: 0, right: 0 }
+const CAMERA_KEY = 'fsr.ipwebcam.address'
+const savedAddress = () => { try { return window.localStorage.getItem(CAMERA_KEY) ?? '' } catch { return '' } }
 const display = (value: number | undefined, suffix: string, digits = 0) =>
   value === undefined ? '—' : `${value.toFixed(digits)}${suffix}`
 
@@ -28,7 +31,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   const [scan, setScan] = useState<ScanPoint[]>([])
   const scanId = useRef(0)
 
-  const [cameraBase, setCameraBase] = useState('')
+  const [cameraBase, setCameraBase] = useState(savedAddress)
   const [cameraWatching, setCameraWatching] = useState(false)
   const [cameraLoaded, setCameraLoaded] = useState(false)
   const [cameraError, setCameraError] = useState('')
@@ -188,9 +191,18 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     }
   }, [power])
 
-  const rawCamera = cameraBase.trim()
-  const streamUrl = rawCamera ? (/^https?:\/\//i.test(rawCamera) ? rawCamera : `http://${rawCamera}`) : ''
+  const address = ipWebcamStreamUrl(cameraBase)
+  const streamUrl = address.ok ? address.url : ''
   const mixedContent = streamUrl.startsWith('http://') && window.location.protocol === 'https:'
+
+  const toggleCamera = () => {
+    if (cameraWatching) { setCameraWatching(false); setCameraLoaded(false); setCameraError(''); return }
+    if (!address.ok) { setCameraError(address.error); return }
+    try { window.localStorage.setItem(CAMERA_KEY, cameraBase.trim()) } catch { /* storage unavailable */ }
+    setCameraLoaded(false)
+    setCameraError('')
+    setCameraWatching(true)
+  }
 
   return <main className="main hardware-main">
     <header className="topbar hardware-topbar">
@@ -199,7 +211,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     </header>
     <div className="hardware-content">
       <div className="hardware-title">
-        <div><span className="eyebrow">HARDWARE MODE</span><h1>Robot control</h1><p>Arduino drive and sensors · phone camera stream</p></div>
+        <div><span className="eyebrow">HARDWARE MODE</span><h1>Robot control</h1><p>Arduino drive and sensors · IP Webcam phone camera stream</p></div>
         <button className="secondary-btn" onClick={onSimulation}>Return to simulation</button>
       </div>
 
@@ -215,13 +227,13 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
       <section className="hardware-grid">
         <div className="panel hardware-camera-panel">
-          <div className="panel-head compact"><div><h2>Phone camera</h2><span className="panel-subtitle">Live view from a phone streaming over Wi-Fi</span></div><span className={`camera-state ${cameraWatching ? 'is-live' : ''}`}><i />{cameraWatching ? 'VIEWING' : 'NOT CONNECTED'}</span></div>
-          <div className="camera-config"><label htmlFor="camera-address">Stream URL</label><input id="camera-address" inputMode="url" placeholder="http://192.168.1.20:8080/video" value={cameraBase} onChange={event => { setCameraBase(event.target.value); setCameraLoaded(false); setCameraError('') }} /><button className="secondary-btn" onClick={() => { if (!cameraWatching && !rawCamera) { setCameraError('Enter the phone stream URL first.'); return } setCameraWatching(value => !value); setCameraLoaded(false); setCameraError('') }}>{cameraWatching ? 'Stop camera' : 'Connect camera'}</button></div>
+          <div className="panel-head compact"><div><h2>Phone camera</h2><span className="panel-subtitle">Live view from the IP Webcam app</span></div><span className={`camera-state ${cameraWatching && cameraLoaded ? 'is-live' : ''}`}><i />{cameraWatching ? cameraLoaded ? 'LIVE' : 'CONNECTING' : 'NOT CONNECTED'}</span></div>
+          <div className="camera-config"><label htmlFor="camera-address">Phone address</label><input id="camera-address" inputMode="url" autoComplete="off" spellCheck={false} placeholder="192.168.1.20:8080" value={cameraBase} disabled={cameraWatching} onChange={event => { setCameraBase(event.target.value); setCameraLoaded(false); setCameraError('') }} onKeyDown={event => { if (event.key === 'Enter') toggleCamera() }} /><button className="secondary-btn" onClick={toggleCamera}>{cameraWatching ? 'Stop camera' : 'Connect camera'}</button></div>
           <div className="hardware-feed">
-            {cameraWatching && streamUrl && !mixedContent && <img src={streamUrl} alt="Phone camera live stream" onLoad={() => setCameraLoaded(true)} onError={() => { setCameraLoaded(false); setCameraError('Stream unavailable. Check the URL, that the phone and computer share a network, and that the phone app is streaming.') }} />}
-            {!cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (cameraWatching ? 'MJPEG stream expected' : 'Start an MJPEG streaming app on the phone, then paste its video URL')}</small></div>}
+            {cameraWatching && streamUrl && !mixedContent && <img src={streamUrl} alt="IP Webcam live stream" onLoad={() => { setCameraLoaded(true); setCameraError('') }} onError={() => { setCameraLoaded(false); setCameraError('Cannot reach the stream. In IP Webcam press “Start server”, keep the phone and computer on the same Wi-Fi, and check the address.') }} />}
+            {!cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (cameraWatching ? streamUrl : 'Start IP Webcam on the phone, then enter the address it shows')}</small></div>}
           </div>
-          <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'This page is https, so the browser blocks an http:// phone stream. Run the dashboard locally with npm run dev, or use an https stream.' : 'Tip: the IP Webcam app (Android) serves MJPEG at http://<phone-ip>:8080/video'}</span></div>
+          <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'This page is https, so the browser blocks the phone’s http:// stream. Open the dashboard locally (npm run dev → http://localhost:5173) instead.' : cameraWatching && streamUrl ? `Streaming from ${streamUrl}` : 'Same Wi-Fi as the computer · IP Webcam → Start server · login off'}</span></div>
         </div>
 
         <div className="panel hardware-map-panel">
