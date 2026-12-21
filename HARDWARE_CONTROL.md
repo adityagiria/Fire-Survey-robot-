@@ -19,13 +19,13 @@ The bridge listens only on `127.0.0.1:8765` and answers only the dashboard's own
 
 Choose **Serial port** instead to use Web Serial with `/dev/rfcomm0`, a USB cable (`/dev/ttyACM0`) or Windows/macOS COM ports.
 
-## Human detection (blue indicator)
+## Human detection (green light)
 
-In Robot mode, connect the IP Webcam stream and tick **Detect humans**. The dashboard runs a pre-trained **YOLOv8n** model (Ultralytics, COCO classes; ONNX export from `EdgeFirst/yolov8-det`, AGPL-3.0) with ONNX Runtime Web in the browser on a snapshot from the phone about twice a second. When it finds a person the camera feed gets a blue border, a blue **HUMAN DETECTED** badge, a blue box around each person with its confidence, and a blue alert in the top bar. They clear when no one is in view.
+Whenever the IP Webcam camera is connected in Robot mode, the dashboard checks a snapshot from the phone about twice a second. When it sees black hair it shows a green light with **HUMAN DETECTED** under the camera, a green border on the feed and a green **HUMAN DETECTED** alert in the top bar.
 
-- The Bluetooth bridge must be running: IP Webcam sends no CORS headers, so the browser cannot read pixels from the stream itself. The bridge fetches `/shot.jpg` from the phone and relays it (`/snapshot?host=IP:PORT`, private network addresses only).
-- The model (`public/models/yolov8n.onnx`, 13 MB) is served by the dashboard itself; only the ONNX Runtime WebAssembly files are fetched from the jsDelivr CDN, so the computer needs internet access the first time. Nothing from the camera leaves the computer.
-- Detection is approximate: small, distant, partly hidden or oddly posed people can be missed, and the score threshold is 40%. Do not rely on it for safety.
+- This is a hard-coded check, not an AI model (`src/hardware/blackHair.ts`): it fires when at least 4% of the frame is very dark and colourless. Black hair triggers it, but so do black clothes, black objects and deep shadows; tune `MIN_FRACTION`, `DARK_MAX` and `GREY_SPREAD` there.
+- The Bluetooth bridge must be running: IP Webcam sends no CORS headers, so the browser cannot read pixels from the stream itself. The bridge fetches `/shot.jpg` from the phone and relays it (`/snapshot?host=IP:PORT`, private network addresses only). Nothing leaves the computer.
+- Do not rely on it for safety.
 
 ## Drive commands: Letters or JSON
 
