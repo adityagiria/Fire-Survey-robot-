@@ -161,7 +161,10 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     const commands: Record<string, Drive> = { w: 'forward', arrowup: 'forward', s: 'reverse', arrowdown: 'reverse', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }
     const down = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName || '')) return
+      // Text entry swallows keys, but the power slider must not: Space (stop) and WASD still work after using it.
+      const onRange = target instanceof HTMLInputElement && target.type === 'range'
+      if (target?.isContentEditable || (!onRange && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName || ''))) return
+      if (onRange && event.key.startsWith('Arrow')) return  // arrows adjust the slider
       const key = event.key.toLowerCase()
       if (key === ' ') {
         event.preventDefault()
@@ -274,7 +277,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
         <div className="panel hardware-controls-panel">
           <div className="panel-head compact"><div><h2>Drive controls</h2><span className="panel-subtitle">Hold a direction to move</span></div><span className="hardware-lock">{telemetryFresh && !estop ? 'READY' : 'LOCKED'}</span></div>
-          <div className="power-control"><label htmlFor="motor-power">Motor power <b>{power}%</b></label><input id="motor-power" type="range" min="15" max="70" step="5" value={power} onChange={event => setPower(Number(event.target.value))} /></div>
+          <div className="power-control"><label htmlFor="motor-power">Motor power <b>{power}%</b></label><input id="motor-power" type="range" min="15" max="70" step="5" value={power} onPointerUp={event => event.currentTarget.blur()} onChange={event => setPower(Number(event.target.value))} /></div>
           <div className="hardware-controls-body">
             <div className="dpad hardware-dpad">
               <button aria-label="Drive forward" className="dir up" disabled={!telemetryFresh || estop} onPointerDown={() => setDrive('forward')} onPointerUp={() => setDrive(null)} onPointerLeave={() => setDrive(null)} onPointerCancel={() => setDrive(null)}>▲</button>

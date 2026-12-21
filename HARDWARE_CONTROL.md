@@ -19,6 +19,31 @@ The bridge listens only on `127.0.0.1:8765` and answers only the dashboard's own
 
 Choose **Serial port** instead to use Web Serial with `/dev/rfcomm0`, a USB cable (`/dev/ttyACM0`) or Windows/macOS COM ports.
 
+## Rover firmware (makes the drive controls work)
+
+The dashboard sends drive commands as JSON lines (see the protocol below). The simple sweep sketch only prints readings, so it ignores them. `firmware/rover/rover.ino` is a sketch that understands the commands, drives an L298N-style motor driver and keeps sending the ultrasonic sweep.
+
+**Uploading it replaces whatever sketch is on the Arduino. Save your existing sketch first** (it cannot be read back from the board).
+
+1. Open `firmware/rover/rover.ino` in the Arduino IDE (Uno or Nano; it uses the built-in `Servo` and `SoftwareSerial` libraries).
+2. **Edit the wiring block at the top to match your robot.** The defaults assume:
+
+   | Part | Arduino pins |
+   |---|---|
+   | HC-05 TXD → Arduino RX / Arduino TX → HC-05 RXD (through a 5 V→3.3 V divider) | 2 / 3 (SoftwareSerial, 9600 baud) |
+   | Left motor: ENA (PWM) / IN1 / IN2 | 5 / 7 / 8 |
+   | Right motor: ENB (PWM) / IN3 / IN4 | 6 / 9 / 4 |
+   | Servo signal | 11 |
+   | HC-SR04 TRIG / ECHO | 12 / 13 |
+
+   If a side drives the wrong way, set `INVERT_LEFT` or `INVERT_RIGHT` to `true`. If your HC-05 is on the hardware UART (pins 0/1), uncomment `USE_HARDWARE_SERIAL` and unplug the HC-05 TX wire while uploading. Lower `MAX_PWM` to cap the top speed; raise `MIN_PWM` if the motors stall at low power.
+3. Upload over USB. Disconnect the USB cable afterwards if the robot is powered from its battery.
+4. **First test with the wheels lifted or the motor battery disconnected.** Start `python3 tools/bt-bridge.py`, open the dashboard, connect, press **Release Stop**, and use the drive pad or `W` `A` `S` `D` (hold to move, release to stop; `Space` is the software stop).
+
+Safety behaviour in the firmware: motors are off at power-up; they stop if no valid command arrives for 500 ms (the dashboard resends every 180 ms while a control is held, so closing the browser or losing Bluetooth stops the robot); malformed or out-of-range commands are ignored; forward motion is blocked when the sensor sees an obstacle closer than 15 cm straight ahead (turning and reversing stay allowed). This does not replace a physical emergency stop in the motor power path. Dashboard power is limited to 15-70 %.
+
+The sketch sends telemetry only right after a command has been received or while idle, because `SoftwareSerial` cannot receive while transmitting. Servo pulses can still disturb `SoftwareSerial` at 9600 baud; if commands are lost or the readings contain garbled lines, move the HC-05 to a hardware UART (an Arduino Mega's `Serial1`, `#define BT Serial1`) or use a lower sweep rate. The command and watchdog logic is covered by `firmware/test/run.sh` (needs only `g++`); it was compiled for Uno and Nano with `arduino-cli`, but it has not yet been run on real hardware.
+
 ## Simple sweep sketch format
 
 Besides the JSON protocol below, the dashboard understands the plain text lines printed by the basic ultrasonic sweep sketch:
@@ -28,7 +53,7 @@ Angle: 45 | Distance: 6.36 cm
 Angle: 50 | Distance: NO ECHO
 ```
 
-The servo angle is read as 0..180 with 90 straight ahead and shown as -90..90 degrees. `NO ECHO` records the angle without a distance. Lines that do not match (for example corrupted ones) are ignored. This format only provides the ultrasonic sweep; the other telemetry needs the JSON protocol, and drive commands are sent as JSON lines that the simple sketch does not act on.
+The servo angle is read as 0..180 with 90 straight ahead and shown as -90..90 degrees. `NO ECHO` records the angle without a distance. Lines that do not match (for example corrupted ones) are ignored. This format only provides the ultrasonic sweep; the other telemetry needs the JSON protocol, and drive commands are sent as JSON lines that this simple sketch does not act on; upload `firmware/rover/rover.ino` for that.
 
 ## Arduino serial protocol
 
