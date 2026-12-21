@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { RobotSerialLink } from '../hardware/robotSerial'
+import { RobotSerialLink, type RobotLink } from '../hardware/robotSerial'
+import { RobotBridgeLink } from '../hardware/robotBridge'
 import { ipWebcamStreamUrl } from '../hardware/ipWebcam'
 import type { RobotTelemetry } from '../hardware/protocol'
 
@@ -13,8 +14,9 @@ const display = (value: number | undefined, suffix: string, digits = 0) =>
   value === undefined ? '—' : `${value.toFixed(digits)}${suffix}`
 
 export default function HardwareConsole({ onSimulation }: { onSimulation: () => void }) {
-  const [, setLink] = useState<RobotSerialLink | null>(null)
-  const linkRef = useRef<RobotSerialLink | null>(null)
+  const [, setLink] = useState<RobotLink | null>(null)
+  const linkRef = useRef<RobotLink | null>(null)
+  const [transport, setTransport] = useState<'bridge' | 'serial'>('bridge')
   const [connected, setConnected] = useState(false)
   const [baudRate, setBaudRate] = useState(9600)
   const [serialStatus, setSerialStatus] = useState('No robot connected')
@@ -59,8 +61,8 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
   const connect = async () => {
     setError('')
-    setSerialStatus('Choose the paired Bluetooth serial port…')
-    const nextLink = new RobotSerialLink()
+    setSerialStatus(transport === 'bridge' ? 'Connecting to the Bluetooth bridge…' : 'Choose the paired Bluetooth serial port…')
+    const nextLink: RobotLink = transport === 'bridge' ? new RobotBridgeLink() : new RobotSerialLink()
     try {
       await nextLink.connect(baudRate, handleTelemetry, () => {
         linkRef.current = null
@@ -76,7 +78,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
       setConnected(true)
       setTelemetry(null)
       setReceivedAt(0)
-      setSerialStatus('Port open · waiting for Arduino telemetry')
+      setSerialStatus(transport === 'bridge' ? 'Bridge connected · waiting for Arduino data' : 'Port open · waiting for Arduino telemetry')
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not open the serial port.'
       setSerialStatus('Connection failed')
@@ -216,13 +218,14 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
       </div>
 
       <section className="panel connection-panel">
-        <div className="connection-copy"><span className={`connection-indicator ${telemetryFresh ? 'is-live' : connected ? 'is-waiting' : ''}`} /><div><h2>Arduino Bluetooth serial</h2><p>{serialStatus}</p></div></div>
+        <div className="connection-copy"><span className={`connection-indicator ${telemetryFresh ? 'is-live' : connected ? 'is-waiting' : ''}`} /><div><h2>Arduino Bluetooth serial</h2><p>{connected && telemetryFresh ? 'Connected · receiving live data from the robot' : serialStatus}</p></div></div>
         <div className="connection-actions">
-          <label className="baud-select">Baud <select value={baudRate} disabled={connected} onChange={event => setBaudRate(Number(event.target.value))}><option value={9600}>9600</option><option value={19200}>19200</option><option value={38400}>38400</option><option value={57600}>57600</option><option value={115200}>115200</option></select></label>
-          {connected ? <button className="secondary-btn" onClick={() => void disconnect()}>Disconnect</button> : <button className="primary-btn" onClick={() => void connect()}>Connect serial robot</button>}
+          <label className="baud-select">Link <select value={transport} disabled={connected} onChange={event => setTransport(event.target.value as 'bridge' | 'serial')}><option value="bridge">Bluetooth bridge</option><option value="serial">Serial port</option></select></label>
+          {transport === 'serial' && <label className="baud-select">Baud <select value={baudRate} disabled={connected} onChange={event => setBaudRate(Number(event.target.value))}><option value={9600}>9600</option><option value={19200}>19200</option><option value={38400}>38400</option><option value={57600}>57600</option><option value={115200}>115200</option></select></label>}
+          {connected ? <button className="secondary-btn" onClick={() => void disconnect()}>Disconnect</button> : <button className="primary-btn" onClick={() => void connect()}>Connect robot</button>}
         </div>
         {error && <p className="hardware-error" role="status">{error}</p>}
-        <p className="hardware-hint">Pair the Bluetooth module in your computer settings first. The browser connects to its serial port; BLE GATT modules need a different adapter.</p>
+        <p className="hardware-hint">{transport === 'bridge' ? 'Pair the HC-05 in your computer settings once, then run python3 tools/bt-bridge.py in the project folder. The bridge keeps the Bluetooth link; no root access or Web Serial needed.' : 'Pair the Bluetooth module in your computer settings first. The browser connects to its serial port (on Linux this needs /dev/rfcomm0); BLE GATT modules need a different adapter.'}</p>
       </section>
 
       <section className="hardware-grid">

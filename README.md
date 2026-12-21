@@ -27,7 +27,7 @@ npm run dev
 
 Open the local URL printed by Vite. To make a production build, run `npm run build`; to serve that build locally, run `npm run preview`.
 
-Robot mode requires Chrome or Edge with Web Serial on localhost or HTTPS. Pair the Bluetooth serial module with the computer first, then select its serial port in the dashboard. For video, install **IP Webcam** on an Android phone on the same Wi-Fi, press **Start server**, and type the address it shows (for example `192.168.1.20:8080`) into the Phone camera panel. The plain `http://` stream only works when the dashboard is opened from `http://localhost` (`npm run dev`); a browser blocks it from the https Vercel site. See [HARDWARE_CONTROL.md](HARDWARE_CONTROL.md) for the JSON line protocol, camera setup, and bring-up notes. The dashboard integration is implemented, but no physical robot has been connected or tested yet.
+Robot mode requires Chrome or Edge with Web Serial on localhost or HTTPS. Pair the Bluetooth module with the computer first. On Linux run `python3 tools/bt-bridge.py` and use the dashboard's **Bluetooth bridge** link (no root needed); elsewhere choose **Serial port** and select the port. For video, install **IP Webcam** on an Android phone on the same Wi-Fi, press **Start server**, and type the address it shows (for example `192.168.1.20:8080`) into the Phone camera panel. The plain `http://` stream only works when the dashboard is opened from `http://localhost` (`npm run dev`); a browser blocks it from the https Vercel site. See [HARDWARE_CONTROL.md](HARDWARE_CONTROL.md) for the JSON line protocol, camera setup, and bring-up notes. The dashboard integration is implemented, but no physical robot has been connected or tested yet.
 
 ## Controls
 

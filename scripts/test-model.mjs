@@ -83,4 +83,15 @@ assert.equal(streamOf('192.168.1.20:9000/video'), 'http://192.168.1.20:9000/vide
 for (const bad of ['', '   ', 'ftp://192.168.1.20', 'javascript://x', 'http://', 'http://user:pw@192.168.1.20:8080'])
   assert.equal(cam.ipWebcamStreamUrl(bad).ok, false, `${JSON.stringify(bad)} is rejected`)
 
+const protoSource = await readFile(new URL('../src/hardware/protocol.ts', import.meta.url), 'utf8')
+const protoJs = ts.transpile(protoSource, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 })
+const proto = await import(`data:text/javascript;base64,${Buffer.from(protoJs).toString('base64')}`)
+assert.deepEqual(proto.parseDeviceLine('Angle: 45 | Distance: 6.36 cm'), { type: 'telemetry', servoDeg: -45, distanceCm: 6.36 }, 'legacy sweep line with echo')
+assert.deepEqual(proto.parseDeviceLine('Angle: 90 | Distance: 120.62 cm\r'), { type: 'telemetry', servoDeg: 0, distanceCm: 120.62 }, 'legacy sweep centered, CR tolerated')
+assert.deepEqual(proto.parseDeviceLine('Angle: 50 | Distance: NO ECHO'), { type: 'telemetry', servoDeg: -40, distanceCm: undefined }, 'NO ECHO keeps angle only')
+for (const bad of ['Angle: A5 | Distance: 6 cm', 'Angle: 200 | Distance: 6 cm', 'hello', '', 'Angle: 45'])
+  assert.equal(proto.parseDeviceLine(bad), null, `${JSON.stringify(bad)} is ignored`)
+assert.deepEqual(proto.parseDeviceLine('Angle: 45 | Distance: 99999 cm'), { type: 'telemetry', servoDeg: -45, distanceCm: undefined }, 'out-of-range distance is dropped, angle kept')
+assert.equal(proto.parseDeviceLine('{"type":"telemetry","temperatureC":31.4}').temperatureC, 31.4, 'JSON telemetry still parses')
+
 console.log('Simulation model checks passed.')

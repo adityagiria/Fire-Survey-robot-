@@ -1,4 +1,12 @@
-import { makeDriveCommand, parseTelemetryLine, type RobotTelemetry } from './protocol'
+import { makeDriveCommand, parseDeviceLine, type RobotTelemetry } from './protocol'
+
+/** What the dashboard needs from a robot link, whether it is Web Serial or the Bluetooth bridge. */
+export interface RobotLink {
+  readonly connected: boolean
+  connect(baudRate: number, onTelemetry: (sample: RobotTelemetry) => void, onClose: () => void): Promise<void>
+  sendDrive(leftPct: number, rightPct: number, enabled?: boolean): Promise<void>
+  disconnect(): Promise<void>
+}
 
 type BrowserSerialPort = {
   readable: ReadableStream<Uint8Array> | null
@@ -15,7 +23,7 @@ declare global {
   }
 }
 
-export class RobotSerialLink {
+export class RobotSerialLink implements RobotLink {
   private port: BrowserSerialPort | null = null
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null
@@ -95,7 +103,7 @@ export class RobotSerialLink {
         while (newline >= 0) {
           const line = buffer.slice(0, newline).trim()
           buffer = buffer.slice(newline + 1)
-          const sample = parseTelemetryLine(line)
+          const sample = parseDeviceLine(line)
           if (sample) onTelemetry(sample)
           newline = buffer.indexOf('\n')
         }

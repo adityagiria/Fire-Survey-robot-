@@ -45,6 +45,27 @@ export function parseTelemetryLine(line: string): RobotTelemetry | null {
   }
 }
 
+const LEGACY_SWEEP = /^Angle:\s*(-?\d+(?:\.\d+)?)\s*\|\s*Distance:\s*(?:(\d+(?:\.\d+)?)\s*cm|NO ECHO)\s*$/i
+
+/**
+ * Plain-text sweep lines printed by the simple ultrasonic sketch, e.g. `Angle: 45 | Distance: 6.36 cm`
+ * or `Angle: 50 | Distance: NO ECHO`. The servo angle is 0..180 with 90 straight ahead, so it is
+ * reported as -90..90 degrees (0 = forward) to match `servoDeg`. NO ECHO carries the angle only.
+ */
+export function parseLegacySweepLine(line: string): RobotTelemetry | null {
+  const match = LEGACY_SWEEP.exec(line.trim())
+  if (!match) return null
+  const angle = finiteInRange(Number(match[1]), 0, 180)
+  if (angle === undefined) return null
+  const distance = match[2] === undefined ? undefined : finiteInRange(Number(match[2]), 0, 1000)
+  return { type: 'telemetry', servoDeg: angle - 90, distanceCm: distance }
+}
+
+/** Parse one line from the robot: the JSON telemetry protocol, or the legacy sweep text. */
+export function parseDeviceLine(line: string): RobotTelemetry | null {
+  return parseTelemetryLine(line) ?? parseLegacySweepLine(line)
+}
+
 export function makeDriveCommand(leftPct: number, rightPct: number, enabled: boolean, seq: number): DriveCommand {
   const bounded = (value: number) => Math.max(-100, Math.min(100, Math.round(value)))
   return {
