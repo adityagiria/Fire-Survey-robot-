@@ -13,7 +13,7 @@ A browser based digital twin for the Fire Reconnaissance and Survey Rover commun
 - Deduplicated fire and human marker events when they enter the forward sensing field, obstacle proximity warnings, and timestamped event history.
 - Simulated rover position, heading, commanded speed/motor state, and battery estimate.
 - Orbitable 3D arena with mouse/touch drag and wheel zoom, plus a responsive operations console.
-- Separate simulation and robot-control modes. Robot mode connects to a paired Bluetooth serial port through Web Serial, shows Arduino temperature/IR/ultrasonic telemetry, sends bounded motor commands, and can show a live phone camera: press **Pair phone with QR**, scan the code, and the phone's camera appears in the dashboard (or paste an MJPEG stream URL instead).
+- Separate simulation and robot-control modes. Robot mode connects to a paired Bluetooth serial port through Web Serial, shows Arduino temperature/IR/ultrasonic telemetry, sends bounded motor commands, and shows the phone camera live through the IP Webcam Android app.
 
 ## Requirements and setup
 
@@ -27,7 +27,7 @@ npm run dev
 
 Open the local URL printed by Vite. To make a production build, run `npm run build`; to serve that build locally, run `npm run preview`.
 
-Robot mode requires Chrome or Edge with Web Serial on localhost or HTTPS. Pair the Bluetooth serial module with the computer first, then select its serial port in the dashboard. For video, press **Pair phone with QR** in Robot mode and scan the code with the phone's camera app; the phone opens an https page that streams its camera straight to the dashboard (WebRTC, not recorded). This works from the Vercel deployment and from `npm run dev`. An MJPEG stream URL (for example IP Webcam on Android) is also supported, but that plain `http://` stream only works from the local dev build. See [HARDWARE_CONTROL.md](HARDWARE_CONTROL.md) for the JSON line protocol, camera setup, and bring-up notes. The dashboard integration is implemented, but no physical robot has been connected or tested yet.
+Robot mode requires Chrome or Edge with Web Serial on localhost or HTTPS. Pair the Bluetooth serial module with the computer first, then select its serial port in the dashboard. For video, install **IP Webcam** on an Android phone on the same Wi-Fi, press **Start server**, and type the address it shows (for example `192.168.1.20:8080`) into the Phone camera panel. The plain `http://` stream only works when the dashboard is opened from `http://localhost` (`npm run dev`); a browser blocks it from the https Vercel site. See [HARDWARE_CONTROL.md](HARDWARE_CONTROL.md) for the JSON line protocol, camera setup, and bring-up notes. The dashboard integration is implemented, but no physical robot has been connected or tested yet.
 
 ## Controls
 
@@ -59,7 +59,7 @@ Human markers are not an AI model. YOLO detection and posture/fall analysis disc
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the simulation loop, data flow, and hardware adapters. The application has no backend of its own (phone pairing uses the public PeerJS broker only to connect the two browsers); robot mode connects directly from the browser to a local serial port and a phone camera stream. See [TECH_STACK.md](TECH_STACK.md) for the packages and versions recorded for this repository.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the simulation loop, data flow, and hardware adapters. The application has no backend; robot mode connects directly from the browser to a local serial port and the IP Webcam stream. See [TECH_STACK.md](TECH_STACK.md) for the packages and versions recorded for this repository.
 
 ## Limitations and hardware integration
 

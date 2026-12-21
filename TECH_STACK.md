@@ -10,8 +10,6 @@ The versions below are declared by `package.json`; npm resolves compatible patch
 | Canvas | Browser Canvas 2D API | Browser provided | Thermal grid and ultrasonic map overlays |
 | Styling | CSS | Browser provided | Responsive dark operations console |
 | Icons | lucide-react | 0.468.0 | Dashboard iconography |
-| Phone video | PeerJS (WebRTC) | ^1.5.5 | Peer-to-peer phone camera stream; uses the public PeerJS broker for signaling |
-| QR codes | qrcode | ^1.5.4 | Draws the pairing QR code in the browser |
 | Dev server/build | Vite + React plugin | 6.4.6 / 4.7.0 | Local development and optimized static build |
 | 3D types | @types/three | package development dependency | TypeScript declarations for Three.js |
 | Tests | Node.js built-in assertions + TypeScript compiler API | Node.js 20 / TypeScript ~5.6.3 | Core simulation model checks in `scripts/test-model.mjs` |
@@ -28,4 +26,4 @@ npm run build
 npm run preview
 ```
 
-The project has no backend or database. Phone pairing calls the public PeerJS broker (`0.peerjs.com`) and Google's public STUN server to connect two browsers; video is peer-to-peer. The optional build-time variable `VITE_PHONE_BASE` overrides the site the QR code points to.
+The project has no backend, database, external API, or runtime environment variables.

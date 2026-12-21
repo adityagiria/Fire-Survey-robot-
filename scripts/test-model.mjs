@@ -71,4 +71,16 @@ assert.equal(model.collides(553,500,[circleWall]),true,'rover footprint collides
 assert.equal(model.castRay(500,500,0,[circleWall],300),60,'ultrasonic ray reports the circular obstacle surface')
 assert.equal(model.thermalAt({x:500,y:500,heading:0},[fire]).label,'FIRE ZONE','thermal estimate derives from fire in the world')
 
+const camSource = await readFile(new URL('../src/hardware/ipWebcam.ts', import.meta.url), 'utf8')
+const camJs = ts.transpile(camSource, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 })
+const cam = await import(`data:text/javascript;base64,${Buffer.from(camJs).toString('base64')}`)
+const streamOf = text => { const r = cam.ipWebcamStreamUrl(text); assert(r.ok, `${text} is accepted`); return r.url }
+assert.equal(streamOf('192.168.1.20'), 'http://192.168.1.20:8080/video', 'bare IP gets IP Webcam port and path')
+assert.equal(streamOf('192.168.1.20:8080'), 'http://192.168.1.20:8080/video', 'host:port gets the video path')
+assert.equal(streamOf('  http://192.168.1.20:8080/ '), 'http://192.168.1.20:8080/video', 'trimmed URL with trailing slash')
+assert.equal(streamOf('http://192.168.1.20:8080/videofeed'), 'http://192.168.1.20:8080/videofeed', 'explicit stream path is kept')
+assert.equal(streamOf('192.168.1.20:9000/video'), 'http://192.168.1.20:9000/video', 'custom port and path are kept')
+for (const bad of ['', '   ', 'ftp://192.168.1.20', 'javascript://x', 'http://', 'http://user:pw@192.168.1.20:8080'])
+  assert.equal(cam.ipWebcamStreamUrl(bad).ok, false, `${JSON.stringify(bad)} is rejected`)
+
 console.log('Simulation model checks passed.')
