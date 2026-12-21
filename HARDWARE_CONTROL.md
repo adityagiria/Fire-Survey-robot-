@@ -21,11 +21,11 @@ Choose **Serial port** instead to use Web Serial with `/dev/rfcomm0`, a USB cabl
 
 ## Human detection (blue indicator)
 
-In Robot mode, connect the IP Webcam stream and tick **Detect humans**. The dashboard runs a person-detection model (TensorFlow.js COCO-SSD, `lite_mobilenet_v2`) in the browser on a snapshot from the phone about twice a second. When it finds a person the camera feed gets a blue border, a blue **HUMAN DETECTED** badge, a blue box around each person with its confidence, and a blue alert in the top bar. They clear when no one is in view.
+In Robot mode, connect the IP Webcam stream and tick **Detect humans**. The dashboard runs a pre-trained **YOLOv8n** model (Ultralytics, COCO classes; ONNX export from `EdgeFirst/yolov8-det`, AGPL-3.0) with ONNX Runtime Web in the browser on a snapshot from the phone about twice a second. When it finds a person the camera feed gets a blue border, a blue **HUMAN DETECTED** badge, a blue box around each person with its confidence, and a blue alert in the top bar. They clear when no one is in view.
 
 - The Bluetooth bridge must be running: IP Webcam sends no CORS headers, so the browser cannot read pixels from the stream itself. The bridge fetches `/shot.jpg` from the phone and relays it (`/snapshot?host=IP:PORT`, private network addresses only).
-- The first time, the model (a few MB) is downloaded from Google's model storage, so the computer needs internet access. Nothing from the camera leaves the computer.
-- Detection is approximate: small, distant, partly hidden or oddly posed people can be missed, and the score threshold is 50%. Do not rely on it for safety.
+- The model (`public/models/yolov8n.onnx`, 13 MB) is served by the dashboard itself; only the ONNX Runtime WebAssembly files are fetched from the jsDelivr CDN, so the computer needs internet access the first time. Nothing from the camera leaves the computer.
+- Detection is approximate: small, distant, partly hidden or oddly posed people can be missed, and the score threshold is 40%. Do not rely on it for safety.
 
 ## Drive commands: Letters or JSON
 
