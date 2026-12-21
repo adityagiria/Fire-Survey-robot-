@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RobotSerialLink, type RobotLink } from '../hardware/robotSerial'
 import { BRIDGE_URL, RobotBridgeLink } from '../hardware/robotBridge'
 import { detectPeople, loadPersonDetector, type PersonBox } from '../hardware/personDetector'
+import { blackFraction, MIN_FRACTION } from '../hardware/blackHair'
 import type { CommandFormat } from '../hardware/protocol'
 import { ipWebcamStreamUrl } from '../hardware/ipWebcam'
 import type { RobotTelemetry } from '../hardware/protocol'
@@ -43,6 +44,8 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   const [detectOn, setDetectOn] = useState(false)
   const [detectStatus, setDetectStatus] = useState('')
   const [people, setPeople] = useState<PersonBox[]>([])
+  const [darkShare, setDarkShare] = useState<number | null>(null)
+  const [hairError, setHairError] = useState('')
   const [frameSize, setFrameSize] = useState({ w: 4, h: 3 })
   const feedRef = useRef<HTMLDivElement>(null)
 
@@ -252,6 +255,34 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     return () => { active = false }
   }, [detectOn, cameraWatching, cameraHost])
 
+  // Hard-coded black-hair check: runs whenever the camera is connected, no model needed.
+  useEffect(() => {
+    if (!cameraWatching || !cameraHost) { setDarkShare(null); setHairError(''); return }
+    let active = true
+    const run = async () => {
+      while (active) {
+        try {
+          const response = await fetch(`${BRIDGE_URL}/snapshot?host=${encodeURIComponent(cameraHost)}`, { cache: 'no-store' })
+          if (!response.ok) throw new Error(response.status === 400 ? 'Needs a private network camera address (192.168… / 10.…).' : 'Bridge could not get a frame from the phone.')
+          const frame = await createImageBitmap(await response.blob())
+          const share = blackFraction(frame)
+          frame.close()
+          if (!active) break
+          setDarkShare(share)
+          setHairError('')
+        } catch (cause) {
+          if (!active) break
+          setDarkShare(null)
+          setHairError(cause instanceof TypeError ? 'Start the bridge: python3 tools/bt-bridge.py' : cause instanceof Error ? cause.message : 'Check failed.')
+        }
+        await new Promise(resolve => setTimeout(resolve, 400))
+      }
+    }
+    void run()
+    return () => { active = false }
+  }, [cameraWatching, cameraHost])
+  const blackHair = cameraWatching && darkShare !== null && darkShare >= MIN_FRACTION
+
   const humanDetected = detectOn && cameraWatching && people.length > 0
   // Where the frame sits inside the feed box (object-fit: contain), so boxes line up with the picture.
   const box = (() => {
@@ -273,7 +304,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   return <main className="main hardware-main">
     <header className="topbar hardware-topbar">
       <div className="crumb">FIRE RECONNAISSANCE AND SURVEY ROVER <span>/</span><b>ROBOT CONTROL</b></div>
-      <div className="top-right">{humanDetected && <span className="human-alert" role="status"><i />HUMAN DETECTED</span>}<span className={`hardware-live ${telemetryFresh ? 'is-live' : ''}`}><i />{linkLabel}</span></div>
+      <div className="top-right">{blackHair && <span className="hair-alert" role="status"><i />BLACK HAIR</span>}{humanDetected && <span className="human-alert" role="status"><i />HUMAN DETECTED</span>}<span className={`hardware-live ${telemetryFresh ? 'is-live' : ''}`}><i />{linkLabel}</span></div>
     </header>
     <div className="hardware-content">
       <div className="hardware-title">
@@ -303,6 +334,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
             {humanDetected && cameraLoaded && people.map((p, n) => <span key={n} className="human-box" style={{ left: (box.W - box.w) / 2 + p.x * box.w, top: (box.H - box.h) / 2 + p.y * box.h, width: p.w * box.w, height: p.h * box.h }}><b>{Math.round(p.score * 100)}%</b></span>)}
             {humanDetected && <span className="human-badge">HUMAN DETECTED{people.length > 1 ? ` · ${people.length}` : ''}</span>}
           </div>
+          <div className="detection-summary hair-row"><span className={`hair-light ${blackHair ? 'on' : ''}`} aria-label={blackHair ? 'Black hair detected' : 'No black hair'} /><b>{blackHair ? 'BLACK HAIR DETECTED' : 'Black hair'}</b><span>{!cameraWatching ? 'Connect the camera' : hairError || (darkShare === null ? 'Checking…' : `${Math.round(darkShare * 100)}% of the frame is black (green at ${Math.round(MIN_FRACTION * 100)}%)`)}</span></div>
           <div className="detection-summary"><label className="detect-toggle"><input type="checkbox" checked={detectOn} onChange={event => setDetectOn(event.target.checked)} /> Detect humans</label>{detectOn && <span className={humanDetected ? 'human-text' : ''}>{cameraWatching ? detectStatus : 'Connect the camera to start detection'}</span>}</div>
           <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'Opened over https: the browser blocks the phone’s http:// stream unless you allow insecure content for this site (lock icon → Site settings → Insecure content → Allow), or open the dashboard from http://localhost:5173.' : cameraWatching && streamUrl ? `Streaming from ${streamUrl}` : 'Same Wi-Fi as the computer · IP Webcam → Start server · login off'}</span></div>
         </div>
