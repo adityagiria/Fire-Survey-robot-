@@ -3,7 +3,8 @@
 
 export const DARK_MAX = 60        // a pixel counts as black when its brightest channel is below this (0-255)
 export const GREY_SPREAD = 30     // ... and its channels are within this of each other (not a dark colour)
-export const MIN_FRACTION = 0.04  // green light when at least 4% of the frame is black
+export const MIN_FRACTION = 0.04  // green light when at least 4% of the frame is black ...
+export const MAX_FRACTION = 0.10  // ... but not more than 10% (a mostly dark frame is not a head of hair)
 
 let canvas: HTMLCanvasElement | null = null
 

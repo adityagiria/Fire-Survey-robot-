@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RobotSerialLink, type RobotLink } from '../hardware/robotSerial'
 import { BRIDGE_URL, RobotBridgeLink } from '../hardware/robotBridge'
-import { blackFraction, MIN_FRACTION } from '../hardware/blackHair'
+import { blackFraction, MAX_FRACTION, MIN_FRACTION } from '../hardware/blackHair'
 import type { CommandFormat } from '../hardware/protocol'
 import { ipWebcamStreamUrl } from '../hardware/ipWebcam'
 import type { RobotTelemetry } from '../hardware/protocol'
@@ -240,7 +240,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     void run()
     return () => { active = false }
   }, [cameraWatching, cameraHost])
-  const blackHair = cameraWatching && darkShare !== null && darkShare >= MIN_FRACTION
+  const blackHair = cameraWatching && darkShare !== null && darkShare >= MIN_FRACTION && darkShare <= MAX_FRACTION
 
 
   const toggleCamera = () => {
@@ -283,7 +283,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
             {cameraWatching && streamUrl && <img src={streamUrl} alt="IP Webcam live stream" onLoad={() => { setCameraLoaded(true); setCameraError('') }} onError={() => { setCameraLoaded(false); setCameraError(mixedContent ? 'Blocked by the browser: this https page cannot load the phone’s http:// stream. Allow insecure content for this site (lock icon → Site settings → Insecure content → Allow), then reconnect.' : 'Cannot reach the stream. In IP Webcam press “Start server”, keep the phone and computer on the same Wi-Fi, and check the address.') }} />}
             {!cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (cameraWatching ? streamUrl : 'Start IP Webcam on the phone, then enter the address it shows')}</small></div>}
           </div>
-          <div className="detection-summary hair-row"><span className={`hair-light ${blackHair ? 'on' : ''}`} aria-label={blackHair ? 'Human detected' : 'No human detected'} /><b>{blackHair ? 'HUMAN DETECTED' : 'No human detected'}</b><span>{!cameraWatching ? 'Connect the camera' : hairError || (darkShare === null ? 'Checking…' : `${Math.round(darkShare * 100)}% of the frame is black (green at ${Math.round(MIN_FRACTION * 100)}%)`)}</span></div>
+          <div className="detection-summary hair-row"><span className={`hair-light ${blackHair ? 'on' : ''}`} aria-label={blackHair ? 'Human detected' : 'No human detected'} /><b>{blackHair ? 'HUMAN DETECTED' : 'No human detected'}</b>{(!cameraWatching || hairError) && <span className={hairError ? 'camera-error' : ''}>{hairError || 'Connect the camera'}</span>}</div>
           <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'Opened over https: the browser blocks the phone’s http:// stream unless you allow insecure content for this site (lock icon → Site settings → Insecure content → Allow), or open the dashboard from http://localhost:5173.' : cameraWatching && streamUrl ? `Streaming from ${streamUrl}` : 'Same Wi-Fi as the computer · IP Webcam → Start server · login off'}</span></div>
         </div>
 
