@@ -3,7 +3,6 @@ import { RobotSerialLink } from '../hardware/robotSerial'
 import type { RobotTelemetry } from '../hardware/protocol'
 
 type Drive = 'forward' | 'reverse' | 'left' | 'right'
-type Detection = { detected: boolean; confidence?: number; count?: number; label?: string }
 type ScanPoint = { angle: number; distance: number; id: number }
 
 const emptyMotion = { left: 0, right: 0 }
@@ -33,8 +32,6 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
   const [cameraWatching, setCameraWatching] = useState(false)
   const [cameraLoaded, setCameraLoaded] = useState(false)
   const [cameraError, setCameraError] = useState('')
-  const [detection, setDetection] = useState<Detection | null>(null)
-  const [detectionError, setDetectionError] = useState('')
 
   receivedAtRef.current = receivedAt
   estopRef.current = estop
@@ -191,49 +188,9 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     }
   }, [power])
 
-  useEffect(() => {
-    if (!cameraWatching || !cameraBase.trim()) return
-    const base = cameraBase.trim().replace(/\/$/, '')
-    let active = true
-    let busy = false
-    const poll = async () => {
-      if (busy) return
-      busy = true
-      try {
-        const response = await fetch(`${base}/api/detections`, { cache: 'no-store' })
-        if (!response.ok) throw new Error(`Detection endpoint returned ${response.status}`)
-        const value: unknown = await response.json()
-        if (!value || typeof value !== 'object' || typeof (value as { detected?: unknown }).detected !== 'boolean') {
-          throw new Error('Detection response must include a detected boolean.')
-        }
-        const data = value as Record<string, unknown>
-        const next: Detection = {
-          detected: data.detected as boolean,
-          confidence: typeof data.confidence === 'number' && Number.isFinite(data.confidence) ? Math.max(0, Math.min(1, data.confidence)) : undefined,
-          count: typeof data.count === 'number' && Number.isFinite(data.count) ? Math.max(0, Math.round(data.count)) : undefined,
-          label: typeof data.label === 'string' ? data.label.slice(0, 40) : undefined,
-        }
-        if (active) {
-          setDetection(next)
-          setDetectionError('')
-        }
-      } catch (cause) {
-        if (active) setDetectionError(cause instanceof Error ? cause.message : 'Detection endpoint unavailable.')
-      } finally {
-        busy = false
-      }
-    }
-    setDetection(null)
-    setDetectionError('')
-    void poll()
-    const timer = window.setInterval(() => void poll(), 2000)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [cameraWatching, cameraBase])
-
-  const streamUrl = cameraBase.trim() ? `${cameraBase.trim().replace(/\/$/, '')}/stream` : ''
+  const rawCamera = cameraBase.trim()
+  const streamUrl = rawCamera ? (/^https?:\/\//i.test(rawCamera) ? rawCamera : `http://${rawCamera}`) : ''
+  const mixedContent = streamUrl.startsWith('http://') && window.location.protocol === 'https:'
 
   return <main className="main hardware-main">
     <header className="topbar hardware-topbar">
@@ -242,7 +199,7 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
     </header>
     <div className="hardware-content">
       <div className="hardware-title">
-        <div><span className="eyebrow">HARDWARE MODE</span><h1>Robot control</h1><p>Arduino drive and sensors · ESP32-CAM detections</p></div>
+        <div><span className="eyebrow">HARDWARE MODE</span><h1>Robot control</h1><p>Arduino drive and sensors · phone camera stream</p></div>
         <button className="secondary-btn" onClick={onSimulation}>Return to simulation</button>
       </div>
 
@@ -258,14 +215,13 @@ export default function HardwareConsole({ onSimulation }: { onSimulation: () => 
 
       <section className="hardware-grid">
         <div className="panel hardware-camera-panel">
-          <div className="panel-head compact"><div><h2>ESP32-CAM</h2><span className="panel-subtitle">Live view and human detection</span></div><span className={`camera-state ${cameraWatching ? 'is-live' : ''}`}><i />{cameraWatching ? 'MONITORING' : 'NOT CONNECTED'}</span></div>
-          <div className="camera-config"><label htmlFor="camera-address">Camera address</label><input id="camera-address" inputMode="url" placeholder="http://192.168.4.1" value={cameraBase} onChange={event => { setCameraBase(event.target.value); setCameraLoaded(false); setCameraError('') }} /><button className="secondary-btn" onClick={() => { if (!cameraWatching && !cameraBase.trim()) { setCameraError('Enter the ESP32-CAM base address first.'); return } setCameraWatching(value => !value); setCameraLoaded(false); setCameraError('') }}>{cameraWatching ? 'Stop camera' : 'Connect camera'}</button></div>
+          <div className="panel-head compact"><div><h2>Phone camera</h2><span className="panel-subtitle">Live view from a phone streaming over Wi-Fi</span></div><span className={`camera-state ${cameraWatching ? 'is-live' : ''}`}><i />{cameraWatching ? 'VIEWING' : 'NOT CONNECTED'}</span></div>
+          <div className="camera-config"><label htmlFor="camera-address">Stream URL</label><input id="camera-address" inputMode="url" placeholder="http://192.168.1.20:8080/video" value={cameraBase} onChange={event => { setCameraBase(event.target.value); setCameraLoaded(false); setCameraError('') }} /><button className="secondary-btn" onClick={() => { if (!cameraWatching && !rawCamera) { setCameraError('Enter the phone stream URL first.'); return } setCameraWatching(value => !value); setCameraLoaded(false); setCameraError('') }}>{cameraWatching ? 'Stop camera' : 'Connect camera'}</button></div>
           <div className="hardware-feed">
-            {cameraWatching && streamUrl && <img src={streamUrl} alt="ESP32-CAM live stream" onLoad={() => setCameraLoaded(true)} onError={() => { setCameraLoaded(false); setCameraError('Stream unavailable. Check the address and ESP32-CAM stream endpoint.') }} />}
-            {!cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (cameraWatching ? 'MJPEG stream: /stream' : 'Connect the ESP32-CAM when it is on the local network')}</small></div>}
-            <span className={`detection-badge ${detection?.detected ? 'detected' : ''}`}>{detection ? detection.detected ? `${detection.label || 'PERSON'} DETECTED` : 'NO PERSON DETECTED' : 'DETECTION —'}</span>
+            {cameraWatching && streamUrl && !mixedContent && <img src={streamUrl} alt="Phone camera live stream" onLoad={() => setCameraLoaded(true)} onError={() => { setCameraLoaded(false); setCameraError('Stream unavailable. Check the URL, that the phone and computer share a network, and that the phone app is streaming.') }} />}
+            {!cameraLoaded && <div className="hardware-feed-empty"><span className="camera-reticle">+</span><b>{cameraWatching ? 'Waiting for camera stream' : 'Camera preview'}</b><small>{cameraError || (cameraWatching ? 'MJPEG stream expected' : 'Start an MJPEG streaming app on the phone, then paste its video URL')}</small></div>}
           </div>
-          <div className="detection-summary"><span>HUMANS <b>{detection?.count ?? (detection?.detected ? 1 : '—')}</b></span><span>CONFIDENCE <b>{detection?.confidence === undefined ? '—' : `${Math.round(detection.confidence * 100)}%`}</b></span><span className={detectionError ? 'camera-error' : ''}>{detectionError || (cameraWatching ? 'Polls /api/detections every 2 s' : 'Detection feed idle')}</span></div>
+          <div className="detection-summary"><span className={mixedContent ? 'camera-error' : ''}>{mixedContent ? 'This page is https, so the browser blocks an http:// phone stream. Run the dashboard locally with npm run dev, or use an https stream.' : 'Tip: the IP Webcam app (Android) serves MJPEG at http://<phone-ip>:8080/video'}</span></div>
         </div>
 
         <div className="panel hardware-map-panel">

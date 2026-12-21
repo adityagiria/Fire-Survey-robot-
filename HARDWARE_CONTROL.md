@@ -3,7 +3,7 @@
 The dashboard has two separate operating modes:
 
 - **Simulation** keeps the seeded browser world and simulated sensors.
-- **Robot** connects to an Arduino serial link for drive commands and sensor telemetry, and can read an ESP32-CAM stream and detection endpoint over the local network.
+- **Robot** connects to an Arduino serial link for drive commands and sensor telemetry, and can show a phone camera MJPEG stream over the local network.
 
 The browser does not connect directly to motor pins. Pair a Bluetooth serial module with the computer first, then select the Bluetooth serial port in a Web Serial browser such as Chrome or Edge. The Arduino and browser must use the same baud rate. The default panel setting is 9600 baud; change it if the sketch uses another rate. BLE-only modules need a Web Bluetooth adapter and are not supported by the serial panel yet.
 
@@ -29,14 +29,13 @@ All fields except `type` are optional. `temperatureC` is the temperature sensor 
 
 The ultrasonic plot is a local polar sweep built from recent `(servoDeg, distanceCm)` samples. It is not a world map or SLAM: stable robot pose/odometry and a mapping algorithm would be needed to place scans in a persistent map.
 
-## ESP32-CAM contract
+## Phone camera
 
-Enter the ESP32-CAM base URL in Robot mode. The panel expects:
+There is no ESP32-CAM. Use a phone as the camera: install an app that serves an MJPEG stream (for example IP Webcam on Android), put the phone and computer on the same Wi-Fi, start the stream, and paste the full video URL (such as `http://192.168.1.20:8080/video`) into the Stream URL field in Robot mode.
 
-- `GET /stream`: an MJPEG stream for the live camera tile.
-- `GET /api/detections`: JSON in the form `{"detected":true,"confidence":0.87,"count":3,"label":"person"}`.
-
-Detection polling is optional and independent from Arduino telemetry. If the dashboard is served from a different origin, the ESP32-CAM firmware must allow that origin with CORS headers. Camera inference and the detection endpoint must be implemented in the ESP32-CAM firmware; this repository defines the dashboard contract only.
+- The panel only displays the stream. It does not run human detection.
+- The stream is plain `http://`. A browser blocks that from an `https://` page (mixed content), so the hosted Vercel site cannot show it. Run the dashboard locally with `npm run dev`, or serve the phone stream over https.
+- Web Serial for the Arduino works on both localhost and https.
 
 ## Safe bring-up
 
